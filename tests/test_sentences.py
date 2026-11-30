@@ -1,6 +1,7 @@
 """Tests for the sentence files written for the built-in agent."""
 
 import logging
+from pathlib import Path
 
 import pytest
 import yaml
@@ -118,3 +119,15 @@ async def test_user_file_survives_removal(hass: HomeAssistant) -> None:
     await sentences_ready(hass)
 
     assert path.exists()
+
+
+@pytest.mark.usefixtures("agent")
+async def test_reload_without_configuration_yaml(hass: HomeAssistant) -> None:
+    """If the full reload fails, each language is reloaded on its own."""
+    Path(hass.config.path("configuration.yaml")).unlink()
+    await baby(hass, "Alice")
+    bruno = await baby(hass, "Bruno")
+
+    await say(hass, "Bruno adormeceu")
+
+    assert len(await events(hass, bruno)) == 1
