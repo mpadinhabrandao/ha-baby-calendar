@@ -8,6 +8,19 @@ intents:
       - sentences:
           - "[<verb_diaper>] [a ]{diaper_content:content} diaper [{stool}] [<for_baby>] [<ago>]"
           - "[<verb_diaper>] [a ]diaper [<for_baby>] {diaper_content:content} [<ago>]"
+      - sentences:
+          - "<who> (pooped|did a poop|had a poop|had a dirty diaper|did a dirty diaper) [{stool}] [<ago>]"
+        slots:
+          content: dirty
+      - sentences:
+          - "<who> (peed|did a pee|had a wet diaper) [<ago>]"
+        slots:
+          content: wet
+  BabyCalendarSetStool:
+    data:
+      - sentences:
+          - "[it was |it's ]{stool}"
+          - "[the ](poop|stool) was {stool} [<of_baby>]"
   BabyCalendarLogBottle:
     data:
       - sentences:

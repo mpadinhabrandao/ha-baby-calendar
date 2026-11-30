@@ -31,6 +31,7 @@ from .services import (
     async_log,
     async_log_dose,
     async_log_duration,
+    async_set_stool,
     async_start_timer,
     async_stop_timer,
     event_and_entry,
@@ -53,6 +54,7 @@ from .voice import (
     describe,
     error_message,
     loaded_babies,
+    needs_stool,
     resolve_baby,
     resolve_time,
 )
@@ -190,7 +192,10 @@ class BabyTool(Tool):
             return ToolResult(data={"error": str(err)}, error=True)
         except HomeAssistantError as err:
             return ToolResult(data={"error": error_message(err)}, error=True)
-        return ToolResult(data=describe(hass, entry, event))
+        data = describe(hass, entry, event)
+        if needs_stool(event):
+            data["ask"] = "stool"
+        return ToolResult(data=data)
 
     async def _call(
         self, hass: HomeAssistant, entry: BabyConfigEntry | None, args: dict
@@ -279,6 +284,24 @@ def _timed_tools(tracker: TimedTracker) -> list[Tool]:
             stop,
         ),
     ]
+
+
+def _stool_tool() -> Tool:
+    async def run(hass: HomeAssistant, entry: BabyConfigEntry, args: dict) -> Event:
+        return await async_set_stool(hass, entry, args["stool"])
+
+    return BabyTool(
+        "set_stool",
+        "Set the stool type of the baby's latest dirty diaper of the last 10 "
+        "minutes, after asking how the poop was.",
+        {
+            probatio.Required(
+                "stool", description="Consistency of the poop"
+            ): probatio.In(STOOLS)
+        },
+        run,
+        with_time=False,
+    )
 
 
 def _medication_tool() -> Tool:
@@ -477,6 +500,8 @@ def _prompt(babies: list[BabyConfigEntry]) -> str:
         "After recording, confirm in one short sentence what was recorded and when; "
         "for an entry with an end, say from when to when. "
         "To undo, delete the entry by the entry_id the tool returned.",
+        "When a result has ask: stool, ask how the poop was (normal, soft, hard "
+        "or diarrhea) and set it with baby_calendar__set_stool.",
         "For questions about the babies (last feed, side, diapers today, sleep, "
         "medications), use baby_calendar__get_status, or "
         "baby_calendar__list_entries for a period; do not guess or read other "
@@ -507,5 +532,7 @@ def async_get_tools(
     if any(medications(entry.options, active=True) for entry in babies):
         tools.append(_medication_tool())
     tools.append(DeleteEntryTool())
+    if "diaper" in enabled:
+        tools.append(_stool_tool())
     tools += [StatusTool(), ListEntriesTool()]
     return LLMTools(tools=tools, prompt=_prompt(babies))

@@ -641,6 +641,8 @@ and only the rest goes to the LLM.
 | Português | English | Records |
 |---|---|---|
 | "Mudei uma fralda molhada", "fralda suja mole" | "Changed a wet diaper", "dirty diaper soft" | Diaper |
+| "O Duarte fez um coco", "fez xixi e cocó", "fez um cocó mole" | "The baby pooped", "she did a poop", "she peed" | Diaper |
+| "Mole", "era normal", "com diarreia" (after a poop) | "It was runny", "the poop was hard" | Stool type of the poop just recorded |
 | "Bebeu um biberão de 90 ml de leite artificial" | "She drank 90 ml of formula" | Bottle |
 | "Comecei a dar de mamar na esquerda" … "parei de dar de mamar" | "Started feeding on the left side" … "stopped feeding" | Breastfeeding timer |
 | "Começa a mama esquerda", "estou a dar de mamar" … "acabou a mama", "terminei de dar de mamar", "já mamou" | "Start breastfeeding left side", "feeding on the right" … "stop breastfeeding", "done feeding", "finished feeding" | Breastfeeding timer |
@@ -666,7 +668,11 @@ It also answers questions:
 | "Já deu a vitamina D?", "quando é a próxima vitamina D?" | "Did we give the vitamin D?" | Today's dose and the next one |
 
 Add the baby's name when there are several ("o Bruno adormeceu"), and "há 10
-minutos" / "10 minutes ago" for something that already happened. The agent
+minutos" / "10 minutes ago" for something that already happened.
+
+A poop recorded without its type ends with a question, "Como era o cocó:
+normal, mole, duro ou com diarreia?". Answer within 10 minutes with just the
+type. The LLM agent asks the same and sets it with its own tool. The agent
 answers with what it recorded, or why it could not.
 
 Baby Calendar writes these sentences, with your babies' and medications'
