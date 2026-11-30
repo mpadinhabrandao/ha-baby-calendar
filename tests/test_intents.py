@@ -11,6 +11,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.baby_calendar import stool_colors
 from custom_components.baby_calendar.data import async_get_store
 from custom_components.baby_calendar.intents import parse_number
 from custom_components.baby_calendar.services import now_ts
@@ -19,6 +20,7 @@ from custom_components.baby_calendar.voice import VoiceError
 from .conftest import add_baby
 from .test_diaper import value
 from .test_medication import add_medication
+from .test_stool_colors import edit_color
 
 
 async def sentences_ready(hass: HomeAssistant) -> None:
@@ -472,13 +474,13 @@ async def converse(
 
 @pytest.mark.usefixtures("agent")
 async def test_stool_asked_and_answered(hass: HomeAssistant) -> None:
-    """Fez um coco asks the type, and mole sets it."""
+    """Fez um coco asks the type and colour, and mole sets the type."""
     hass.config.language = "pt"
     entry = await baby(hass, "Duarte")
 
     first = await converse(hass, "o Duarte fez um coco")
     assert first.response.speech["plain"]["speech"].endswith(
-        "Como era o cocó: normal, mole, duro ou com diarreia?"
+        "Como era o cocó? Por exemplo, mole e amarelo?"
     )
     second = await converse(hass, "mole", first.conversation_id)
 
@@ -563,3 +565,101 @@ async def test_stool_word_without_diaper(hass: HomeAssistant, sentence: str) -> 
     reply = await say(hass, sentence)
     assert reply
     assert await events(hass, entry) == []
+
+
+# ------------------------------------------------------------ stool colours
+
+
+async def pt_baby(hass: HomeAssistant, name: str = "Duarte") -> ConfigEntry:
+    """Add a baby on a Portuguese instance."""
+    hass.config.language = "pt"
+    return await baby(hass, name)
+
+
+@pytest.mark.usefixtures("agent")
+async def test_colour_in_the_sentence(hass: HomeAssistant) -> None:
+    """Fez um cocó mole e amarelo records both and does not ask."""
+    entry = await pt_baby(hass)
+    reply = await say(hass, "o Duarte fez um cocó mole e amarelo")
+    assert not reply.endswith("?"), reply
+    assert "mole, amarelo" in reply
+    [event] = await events(hass, entry)
+    assert event.data == {"stool": "soft", "color": "yellow"}
+
+
+@pytest.mark.usefixtures("agent")
+async def test_colour_alone_in_the_sentence(hass: HomeAssistant) -> None:
+    """A colour without a type is recorded and does not ask."""
+    entry = await pt_baby(hass)
+    reply = await say(hass, "fez um cocó verde")
+    assert not reply.endswith("?"), reply
+    [event] = await events(hass, entry)
+    assert event.data == {"color": "green"}
+
+
+@pytest.mark.usefixtures("agent")
+async def test_colour_as_the_answer(hass: HomeAssistant) -> None:
+    """Fez um coco, then verde, sets the colour and asks nothing more."""
+    entry = await pt_baby(hass)
+    first = await converse(hass, "fez um coco")
+    second = await converse(hass, "verde", first.conversation_id)
+
+    assert second.response.speech["plain"]["speech"] == "Cocó verde registado."
+    [event] = await events(hass, entry)
+    assert event.data == {"color": "green"}
+
+
+@pytest.mark.usefixtures("agent")
+async def test_both_in_the_answer(hass: HomeAssistant) -> None:
+    """Fez cocó, then mole e amarelo, sets both."""
+    entry = await pt_baby(hass)
+    first = await converse(hass, "fez cocó")
+    second = await converse(hass, "mole e amarelo", first.conversation_id)
+
+    assert second.response.speech["plain"]["speech"] == "Cocó mole e amarelo registado."
+    [event] = await events(hass, entry)
+    assert event.data == {"stool": "soft", "color": "yellow"}
+
+
+@pytest.mark.usefixtures("agent")
+async def test_renamed_colour_by_voice(hass: HomeAssistant) -> None:
+    """A renamed colour is understood by its new name."""
+    entry = await pt_baby(hass)
+    await edit_color(hass, entry, "amarelo", name="mostarda", swatch=[200, 160, 0])
+    await sentences_ready(hass)
+
+    await say(hass, "fez um cocó mostarda")
+
+    [event] = await events(hass, entry)
+    assert event.data == {"color": "yellow"}
+
+
+@pytest.mark.usefixtures("agent")
+async def test_colour_in_english(hass: HomeAssistant) -> None:
+    """English sentences take a colour too."""
+    entry = await baby(hass)
+    reply = await say(hass, "Alice pooped soft and green", language="en")
+    assert not reply.endswith("?"), reply
+    second = await say(hass, "it was yellow", language="en")
+    assert second == "Stool yellow recorded."
+    [event] = await events(hass, entry)
+    assert event.data == {"stool": "soft", "color": "yellow"}
+
+
+@pytest.mark.usefixtures("agent")
+async def test_no_colours_asks_the_type_only(hass: HomeAssistant) -> None:
+    """With every colour removed, the question asks the type only."""
+    entry = await pt_baby(hass)
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            **entry.options,
+            "stool_colors": [
+                {**c, "active": False}
+                for c in stool_colors.colors(dict(entry.options), "pt")
+            ],
+        },
+    )
+    await hass.async_block_till_done()
+    reply = await say(hass, "fez um cocó")
+    assert reply.endswith("Como era o cocó: normal, mole, duro ou com diarreia?")

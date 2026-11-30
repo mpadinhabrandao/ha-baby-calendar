@@ -58,6 +58,21 @@ async def test_medications_listed(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.usefixtures("agent")
+async def test_stool_colours_listed(hass: HomeAssistant) -> None:
+    """The babies' colours are listed, then the file language's defaults."""
+    hass.config.language = "pt"
+    await baby(hass)
+
+    pt_values = read(hass, "pt")["lists"]["stool_color"]["values"]
+    en_values = read(hass, "en")["lists"]["stool_color"]["values"]
+
+    assert {"in": "amarelo", "out": "amarelo"} in pt_values
+    assert {"in": "yellow", "out": "yellow"} in en_values
+    assert {"in": "amarelo", "out": "amarelo"} in en_values
+    assert len(pt_values) == 6
+
+
+@pytest.mark.usefixtures("agent")
 async def test_a_file_of_the_user(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:

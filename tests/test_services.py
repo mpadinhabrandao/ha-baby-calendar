@@ -164,6 +164,7 @@ async def test_identifier_and_notes_returned(hass: HomeAssistant) -> None:
             "time": dt_util.as_local(NOW).isoformat(),
             "content": "dirty",
             "stool": None,
+            "color": None,
             "notes": "green",
         }
     ]

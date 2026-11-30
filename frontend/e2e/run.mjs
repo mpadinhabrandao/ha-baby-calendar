@@ -25,12 +25,19 @@ const BABY = {
     { id: "m2", name: "Ferro", dose: null, schedule: { type: "none" }, entities: { take: "button.fe_take", last_dose: "sensor.fe_last" } },
     { id: "m3", name: "Paracetamol", dose: "5 ml", schedule: { type: "interval", hours: 8 }, entities: { take: "button.par_take", due: "binary_sensor.par_due", last_dose: "sensor.par_last", next_dose: "sensor.par_next" } },
   ],
+  stool_colors: [
+    { id: "yellow", name: "amarelo", swatch: "#E0B000" },
+    { id: "green", name: "verde", swatch: "#4F7F2A" },
+    { id: "white", name: "branco", swatch: "#E8E4D8" },
+  ],
   entities: {
     stool_prompt: "binary_sensor.stool_prompt",
     stool_normal: "button.stool_normal",
     stool_soft: "button.stool_soft",
     stool_hard: "button.stool_hard",
     stool_diarrhea: "button.stool_diarrhea",
+    stool_color_yellow: "button.stool_color_yellow",
+    stool_color_green: "button.stool_color_green",
     bottle_amount: "number.bottle_amount",
     bottle_content: "select.bottle_content",
     breastfeeding_timer: "switch.bf_timer",
@@ -240,7 +247,7 @@ try {
   });
   await settle(page);
   await tap(page, "baby-calendar-diaper-card", "Cocó");
-  await page.evaluate(() => window.setState("binary_sensor.stool_prompt", "on", {}));
+  await page.evaluate(() => window.setState("binary_sensor.stool_prompt", "on", { needs_type: true, needs_color: true }));
   await settle(page);
   made = await calls(page);
   const dirty = made[2];
@@ -254,6 +261,35 @@ try {
   await settle(page);
   made = await calls(page);
   check("stool soft pressed", made[3]?.domain === "button" && made[3].service_data.entity_id === "button.stool_soft");
+  shown = await text(page, "baby-calendar-diaper-card");
+  check("colour row with the baby's colours", shown.includes("Cor") && shown.includes("amarelo") && shown.includes("verde"), shown);
+  check("no chip for a colour without a button", !shown.includes("branco"), shown);
+  await page.evaluate(() => window.setState("binary_sensor.stool_prompt", "on", { needs_type: false, needs_color: true }));
+  await settle(page);
+  shown = await text(page, "baby-calendar-diaper-card");
+  check("type row gone once answered", !shown.includes("Mole") && shown.includes("amarelo"), shown);
+  check("swatch shown", await page.evaluate(() => document.querySelector("baby-calendar-diaper-card").shadowRoot.querySelector(".color .swatch").style.background !== ""));
+  await page.screenshot({ path: `${SHOTS}diaper-colour.png` });
+  await tap(page, "baby-calendar-diaper-card", "amarelo");
+  await settle(page);
+  made = await calls(page);
+  check("yellow pressed", made[4]?.domain === "button" && made[4].service_data.entity_id === "button.stool_color_yellow", JSON.stringify(made[4]));
+  await page.evaluate(() => window.setState("binary_sensor.stool_prompt", "off", { needs_type: false, needs_color: false }));
+  await settle(page);
+  shown = await text(page, "baby-calendar-diaper-card");
+  check("question gone when answered", !shown.includes("Como era?"), shown);
+
+  await page.evaluate(() => window.setState("binary_sensor.stool_prompt", "on", { needs_type: true, needs_color: true }));
+  await settle(page);
+  await tap(page, "baby-calendar-diaper-card", "Fechar");
+  await settle(page);
+  shown = await text(page, "baby-calendar-diaper-card");
+  check("question closed on this device", !shown.includes("Como era?"), shown);
+  check("closing calls nothing", (await calls(page)).length === 5);
+  await page.evaluate(() => window.setState("sensor.diaper_last", new Date().toISOString(), {}));
+  await settle(page);
+  shown = await text(page, "baby-calendar-diaper-card");
+  check("a new diaper asks again", shown.includes("Como era?"), shown);
 
   await page.evaluate(() => { window.failNext = "Home Assistant is unreachable"; });
   await tap(page, "baby-calendar-diaper-card", "Os dois");

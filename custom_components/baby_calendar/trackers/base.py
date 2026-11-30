@@ -62,8 +62,16 @@ class Tracker(ABC):
     def to_fields(self, event: Event) -> dict[str, Any]:
         """Return an event's tracker fields, every field present."""
 
-    def check(self, fields: dict[str, Any]) -> None:
-        """Raise ServiceValidationError when the fields break a rule."""
+    def resolve(self, fields: dict[str, Any], baby_id: str) -> dict[str, Any]:
+        """Turn names the user gave into stored keys, for one baby."""
+        return fields
+
+    def check(self, fields: dict[str, Any], baby_id: str | None = None) -> None:
+        """Raise ServiceValidationError when the fields break a rule.
+
+        ``baby_id`` is the baby the fields are for, for rules that depend on
+        the baby's own settings.
+        """
         return
 
     def normalise(self, fields: dict[str, Any], supplied: set[str]) -> dict[str, Any]:

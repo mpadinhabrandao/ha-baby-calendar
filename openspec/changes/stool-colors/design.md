@@ -20,7 +20,7 @@ A diaper event stores its content in `kind` and the stool type in `data["stool"]
 
 ### Colours as option entries, like medications
 `options["stool_colors"]` is a list of `{id, name, swatch, active}`.
-- **Seeded on first need:** the list is filled with the six defaults, named in Home Assistant's language, when a baby with the diaper tracker has no such key. Setup writes them to the options once, so they become the family's own list.
+- **Defaults until edited:** while a baby has no such key, its list is the six defaults, named in Home Assistant's language. The first change in the options flow writes the whole list, so from then on it is the family's own. Setup writes nothing.
 - **Rename:** changes the name. The diapers keep the id, so they show the new name.
 - **Remove:** sets `active` to false. The colour is no longer offered, has no button and is not in the sentence files. Titles of old diapers still resolve its name.
 
@@ -43,10 +43,10 @@ The card's close button hides the question on that device for that diaper only. 
 There is one button per active colour, unique id `<baby_id>_stool_color_<id>`, with the attribute `stool_color` set to the id. It sets the colour with `async_set_stool_color`, which has the same rules as `async_set_stool` (latest dirty diaper, 10 minutes). The buttons follow options changes, as medication buttons do: the entry reloads.
 
 ### Voice
-- **Generated list:** the sentence files get a `baby_calendar_stool_color` list from every baby's active colours: their names, accentless variants, and `out` set to the id.
-- **Ambiguous names:** two babies with the same colour name map to different ids. With a named baby, the handler resolves the id within that baby, by name.
+- **Generated list:** the sentence files get a `stool_color` list from every baby's active colour names, with accentless variants and `out` set to the name, then the file language's default names with `out` set to the id.
+- **Ambiguous names:** two babies with the same colour name map to different ids, so the list carries the name and the handler resolves it within the baby, by name. A default name of the other language resolves by id.
 - **Built-in sentences:** the diaper sentences take an optional `{stool_color}` after the type. `BabyCalendarSetStool` accepts the type, the colour or both, joined by "e" / "and".
-- **Question:** "Como era o cocó? Diz a consistência e a cor, por exemplo mole e amarelo." / "How was the poop? Say the consistency and the colour, for example soft and yellow."
+- **Question:** "Como era o cocó? Por exemplo, mole e amarelo?" / "How was the poop? For example, soft and yellow?" It ends with "?" so agents that keep a conversation open after a question do so. It is asked only when the sentence gave neither the type nor the colour; a baby with no active colours gets the old type-only question.
 - **LLM:** `color` takes a colour name and is matched without case or accents among the baby's active colours. An unknown name returns an error listing them. `set_stool` takes `stool` and/or `color`, at least one.
 
 ### Defaults
@@ -65,9 +65,9 @@ Each default name is a single word, so it is easy to say. The family can rename 
 ## Risks / Trade-offs
 
 - [The card gets busier after a poop] → Both rows are optional, disappear when answered, can be closed, and show only during the 10-minute prompt.
-- [Colour names in the sentence files are in one language] → The names are the family's own words, used for both languages. The question's examples come from the first two active colours.
+- [Colour names in the sentence files are in one language] → The names are the family's own words, used for both languages. The question's example is fixed.
 - [Renaming a colour changes old titles] → Intended: the colour is the same, only named differently.
 
 ## Migration Plan
 
-On the first setup after the upgrade, babies with the diaper tracker get the six default colours written to their options. Existing diapers have no colour. Rollback: the previous version ignores `data["color"]` and the extra options key.
+After the upgrade, babies use the six default colours until the family edits the list. Existing diapers have no colour. Rollback: the previous version ignores `data["color"]` and the extra options key.

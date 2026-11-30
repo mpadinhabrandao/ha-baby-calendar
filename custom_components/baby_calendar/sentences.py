@@ -3,7 +3,7 @@
 The built-in agent reads custom sentences from custom_sentences/<language>/
 in the configuration folder. This module writes baby_calendar.yaml there
 for each supported language: the templates in sentences/, plus lists of the
-babies and their active medications. Only files that start with HEADER are
+babies, their active medications and their stool colours. Only files that start with HEADER are
 ever changed or deleted.
 """
 
@@ -19,6 +19,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.util.hass_dict import HassKey
 
+from . import stool_colors
 from .const import DOMAIN, MED_NAME
 from .trackers.medication import medications
 from .voice import loaded_babies, plain
@@ -53,6 +54,28 @@ def _values(names: list[tuple[str, str]]) -> list[dict[str, str]]:
     return values
 
 
+def _color_names(babies: list[Any], language: str) -> list[tuple[str, str]]:
+    """Return the babies' active colour names, then the language's defaults.
+
+    A baby's colour is matched by name when it is set; a default colour of
+    another language comes out as its id, which every baby also accepts.
+    """
+    names: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for entry in babies:
+        for color in stool_colors.active_for(entry.runtime_data.baby_id):
+            name = color[stool_colors.COLOR_NAME]
+            if (key := plain(name)) not in seen:
+                seen.add(key)
+                names.append((name, name))
+    for color in stool_colors.default_colors(language):
+        name = color[stool_colors.COLOR_NAME]
+        if (key := plain(name)) not in seen:
+            seen.add(key)
+            names.append((name, color[stool_colors.COLOR_ID]))
+    return names
+
+
 def load_templates() -> dict[str, str]:
     """Read the sentence templates of each language."""
     return {
@@ -76,6 +99,9 @@ def build(hass: HomeAssistant, templates: dict[str, str]) -> dict[str, str] | No
     for language in LANGUAGES:
         template: dict[str, Any] = yaml.safe_load(templates[language])
         template["lists"]["baby"] = {"values": _values(baby_names)}
+        template["lists"]["stool_color"] = {
+            "values": _values(_color_names(babies, language))
+        }
         if med_names:
             template["lists"]["medication"] = {"values": _values(med_names)}
         else:

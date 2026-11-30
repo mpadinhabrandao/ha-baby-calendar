@@ -25,6 +25,25 @@ The built-in agent SHALL accept a stool colour, from the baby's active colours, 
 
 ## MODIFIED Requirements
 
+### Requirement: Stool type by voice
+When a dirty or mixed diaper is recorded by voice with neither a stool type nor a colour, the built-in agent's reply SHALL end with a question asking how the stool was, giving a type and a colour as an example when the baby has colours. Where Home Assistant keeps a conversation open after a question, the answer can follow without the wake word; otherwise it is a new sentence. A sentence that gives the stool type or the colour with the diaper SHALL record it and SHALL NOT ask.
+
+#### Scenario: Asked and answered
+- **WHEN** the agent hears "o Duarte fez um coco" and then "mole"
+- **THEN** a dirty diaper is recorded, the first reply ends with "Como era o cocó? Por exemplo, mole e amarelo?", and the diaper gets the stool type soft
+
+#### Scenario: Type said at once
+- **WHEN** the agent hears "fez um cocó mole"
+- **THEN** a dirty diaper with the stool type soft is recorded and the reply does not ask
+
+#### Scenario: Wet diaper
+- **WHEN** the agent hears "mudei uma fralda molhada"
+- **THEN** the reply does not ask about the stool
+
+#### Scenario: No colours
+- **WHEN** a baby's colours were all removed and the agent hears "fez um cocó"
+- **THEN** the reply asks only for the stool type
+
 ### Requirement: Stool type answer
 A sentence that gives only a stool type, a stool colour or both SHALL set them on the baby's latest dirty diaper of the last 10 minutes, with the same rules as the stool type and colour buttons. It SHALL be answered with a confirmation or with why they could not be set.
 

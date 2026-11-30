@@ -34,7 +34,9 @@ page.
 
 Open the baby's entry, choose **Configure**, then **Name, birth date and
 trackers** to change them. Nothing recorded is lost. **Medications** in the
-same menu manages the baby's medications (see [Medications](#medications)).
+same menu manages the baby's medications (see [Medications](#medications)),
+and **Stool colours** the colours offered for a poop (see
+[Stool colours](#stool-colours)).
 
 Disabling a tracker removes its entities and keeps its events. Enabling it
 again brings the entities back with the same default entity ids, but any
@@ -91,7 +93,7 @@ you like, next to your other cards.
 
 | Card | What it does |
 |---|---|
-| **Diapers** | Wet, dirty, both. After a dirty one, the stool type question appears in the card; it is optional. |
+| **Diapers** | Wet, dirty, both. After a dirty one, the card asks the stool type and the colour, each in its own optional row that disappears once answered; × hides the question on that device. |
 | **Bottle** | The amount between − and + (10 ml steps), the content, and **Log bottle** to record it. Amount and content are kept for the next bottle. |
 | **Breastfeeding** | **Start left** and **Start right**, each started and stopped on its own; the running side shows its time. Tapping the other side switches. Shows the last feed as it happened, such as "Left 12 min · pause 5 min · Right 8 min · 20 min in total". |
 | **Sleep** | Fell asleep / woke up, with the time asleep. |
@@ -132,12 +134,23 @@ at the top of `custom_components/baby_calendar/frontend/baby-calendar-cards.js`.
 |---|---|
 | Wet diaper, Dirty diaper, Wet and dirty diaper (`button`) | Log a change with that content. |
 | Stool normal, soft, hard, diarrhea (`button`) | Set the stool type of the dirty diaper just logged. Works for 10 minutes after it was recorded. |
-| Stool type pending (`binary_sensor`) | On while the dirty diaper just logged has no stool type, for up to 10 minutes. |
+| Stool yellow, green… (`button`) | One per stool colour: set the colour of the dirty diaper just logged, with the same 10 minutes. The `swatch` attribute holds its colour. |
+| Stool type pending (`binary_sensor`) | On while the dirty diaper just logged has no stool type or no colour, for up to 10 minutes. `needs_type` and `needs_color` say which is missing. |
 | Last diaper change, Last wet diaper, Last dirty diaper (`sensor`) | Time of the last matching change, with its `event_id`, `content`, `stool` and `notes` as attributes. |
 | Diaper changes today, Wet diapers today, Dirty diapers today (`sensor`) | Today's counts, from local midnight. |
 
 A wet and dirty change counts once as a change, once as wet and once as
 dirty.
+
+### Stool colours
+
+Each baby has a list of stool colours. It starts with yellow, green, brown,
+black, red and white, named in Home Assistant's language (amarelo, verde,
+castanho, preto, vermelho, branco). In **Configure → Stool colours** you can
+add a colour, change a colour's name and swatch, or remove it. A renamed
+colour shows its new name on earlier diapers too; a removed one is no longer
+offered but earlier diapers keep it. Colours are for information only: Baby
+Calendar does not warn about any of them.
 
 ### Dashboard example
 
@@ -227,6 +240,7 @@ data:
   device_id: <the baby's device>
   content: dirty    # wet, dirty or both
   stool: soft       # optional, only for dirty or both: normal, soft, hard, diarrhea
+  color: amarelo    # optional, only for dirty or both: one of the baby's colours
   notes: Green      # optional
   time: "2026-11-20 03:00:00"  # optional, now if left out
 response_variable: logged      # optional, holds event_id
@@ -641,8 +655,8 @@ and only the rest goes to the LLM.
 | Português | English | Records |
 |---|---|---|
 | "Mudei uma fralda molhada", "fralda suja mole" | "Changed a wet diaper", "dirty diaper soft" | Diaper |
-| "O Duarte fez um coco", "fez xixi e cocó", "fez um cocó mole" | "The baby pooped", "she did a poop", "she peed" | Diaper |
-| "Mole", "era normal", "com diarreia" (after a poop) | "It was runny", "the poop was hard" | Stool type of the poop just recorded |
+| "O Duarte fez um coco", "fez xixi e cocó", "fez um cocó mole e amarelo" | "The baby pooped", "she pooped soft and green", "she peed" | Diaper |
+| "Mole", "verde", "mole e amarelo", "era normal" (after a poop) | "It was runny", "yellow", "the poop was hard" | Stool type and colour of the poop just recorded |
 | "Bebeu um biberão de 90 ml de leite artificial" | "She drank 90 ml of formula" | Bottle |
 | "Comecei a dar de mamar na esquerda" … "parei de dar de mamar" | "Started feeding on the left side" … "stopped feeding" | Breastfeeding timer |
 | "Começa a mama esquerda", "estou a dar de mamar" … "acabou a mama", "terminei de dar de mamar", "já mamou" | "Start breastfeeding left side", "feeding on the right" … "stop breastfeeding", "done feeding", "finished feeding" | Breastfeeding timer |
@@ -670,15 +684,17 @@ It also answers questions:
 Add the baby's name when there are several ("o Bruno adormeceu"), and "há 10
 minutos" / "10 minutes ago" for something that already happened.
 
-A poop recorded without its type ends with a question, "Como era o cocó:
-normal, mole, duro ou com diarreia?". Answer within 10 minutes with just the
-type. The LLM agent asks the same and sets it with its own tool. The agent
+A poop recorded with neither its type nor its colour ends with a question,
+"Como era o cocó? Por exemplo, mole e amarelo?". Answer within 10 minutes
+with the type, the colour or both. Colours are said by their names in the
+baby's list, renamed ones included. The LLM agent knows each baby's colours,
+asks the same and sets them with its own tool. The agent
 answers with what it recorded, or why it could not.
 
 Baby Calendar writes these sentences, with your babies' and medications'
-names, to `custom_sentences/pt/baby_calendar.yaml` and
+names and stool colours, to `custom_sentences/pt/baby_calendar.yaml` and
 `custom_sentences/en/baby_calendar.yaml` in the configuration folder, and
-rewrites them when a baby or medication changes. The files start with
+rewrites them when a baby, medication or colour changes. The files start with
 `# Generated by Baby Calendar`. A file at either path without that line is
 yours, and Baby Calendar leaves it alone and logs a warning. The files are
 deleted when the last baby is removed. If you uninstall the integration
@@ -723,7 +739,7 @@ it in dashboards and automations with the calendars above.
 | Emoji | Entry | Example title |
 |---|---|---|
 | 💧 | Wet diaper | 💧 Wet diaper |
-| 💩 | Dirty diaper, with the stool type | 💩 Dirty diaper (soft) |
+| 💩 | Dirty diaper, with the stool type and colour | 💩 Dirty diaper (soft, yellow) |
 | 💧💩 | Wet and dirty diaper | 💧💩 Wet and dirty diaper |
 | 🍼 | Bottle, amount and content | 🍼 Bottle 90 ml formula |
 | 🤱 | Breastfeeding, side and duration | 🤱 Breastfeeding left 15 min |

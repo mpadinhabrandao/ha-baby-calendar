@@ -478,6 +478,55 @@ export abstract class BabyCard extends LitElement {
       font-size: 13px;
       color: var(--secondary-text-color);
     }
+    .question-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .close {
+      min-width: 40px;
+      min-height: 40px;
+      margin: -8px -8px 0 0;
+      border: none;
+      border-radius: 20px;
+      background: transparent;
+      color: var(--secondary-text-color);
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .label {
+      margin: 0;
+      font-size: 13px;
+      color: var(--secondary-text-color);
+    }
+    .colors {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .color {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 14px 0 10px;
+      border-radius: 22px;
+      border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.3));
+      background: var(--card-background-color, transparent);
+      color: var(--primary-text-color);
+      font: inherit;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid color-mix(in srgb, var(--primary-text-color) 30%, transparent);
+      flex: none;
+    }
     .chip select {
       min-height: 40px;
       border-radius: 20px;

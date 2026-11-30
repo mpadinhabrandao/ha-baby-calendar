@@ -16,6 +16,7 @@ from custom_components.baby_calendar.const import CONF_BABY_ID, DOMAIN
 
 from .conftest import add_baby
 from .test_medication import add_medication, device_id, med_by_name
+from .test_stool_colors import edit_color
 
 
 async def subscribe(hass: HomeAssistant, client) -> list:
@@ -142,3 +143,35 @@ async def test_module_added_to_dashboards(hass: HomeAssistant) -> None:
     [(_, url)] = [call.args for call in add_extra_js_url.call_args_list]
     assert url == module_url(bundle_hash())
     assert len(bundle_hash()) == 12
+
+
+async def test_stool_colours_in_babies(hass: HomeAssistant, hass_ws_client) -> None:
+    """The active colours come with each baby, and a rename is sent again."""
+    entry = await add_baby(hass, "Alice")
+    client = await hass_ws_client(hass)
+
+    [baby] = await subscribe(hass, client)
+    assert baby["stool_colors"][0] == {
+        "id": "yellow",
+        "name": "yellow",
+        "swatch": "#E0B000",
+    }
+    assert baby["entities"]["stool_color_yellow"].startswith("button.")
+
+    await edit_color(hass, entry, "yellow", name="mustard", swatch=[200, 160, 0])
+
+    messages = [await next_babies(client)]
+    while messages[-1] == []:
+        messages.append(await next_babies(client))
+    [baby] = messages[-1]
+    assert baby["stool_colors"][0]["name"] == "mustard"
+
+
+async def test_no_stool_colours_without_diapers(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    """A baby without the diaper tracker has no colours."""
+    await add_baby(hass, "Alice", trackers=["bottle"])
+    client = await hass_ws_client(hass)
+    [baby] = await subscribe(hass, client)
+    assert baby["stool_colors"] == []

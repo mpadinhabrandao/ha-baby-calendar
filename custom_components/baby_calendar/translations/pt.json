@@ -42,7 +42,8 @@
         "title": "Editar bebé",
         "menu_options": {
           "details": "Nome, data de nascimento e registos",
-          "medications": "Medicamentos"
+          "medications": "Medicamentos",
+          "stool_colors": "Cores do cocó"
         }
       },
       "details": {
@@ -83,6 +84,28 @@
           "times": "Para horas fixas: horas do dia separadas por vírgulas, como 09:00, 21:00.",
           "interval": "Para intervalo: horas e minutos depois da última dose."
         }
+      },
+      "stool_colors": {
+        "title": "Cores do cocó",
+        "description": "Remover uma cor mantém-na nas fraldas anteriores.",
+        "menu_options": {
+          "add_stool_color": "Adicionar uma cor",
+          "pick_stool_color": "Alterar uma cor"
+        }
+      },
+      "pick_stool_color": {
+        "title": "Alterar uma cor",
+        "data": {
+          "id": "Cor",
+          "action": "Ação"
+        }
+      },
+      "stool_color": {
+        "title": "Cor do cocó",
+        "data": {
+          "name": "Nome",
+          "swatch": "Amostra"
+        }
       }
     },
     "error": {
@@ -91,7 +114,8 @@
       "medication_in_use": "Este bebé já tem um medicamento com este nome.",
       "times_required": "Indica pelo menos uma hora.",
       "time_invalid": "Indica as horas como HH:MM, separadas por vírgulas.",
-      "interval_invalid": "Indica um tempo entre doses maior que 0."
+      "interval_invalid": "Indica um tempo entre doses maior que 0.",
+      "color_in_use": "Este bebé já tem uma cor com este nome."
     }
   },
   "selector": {
@@ -156,6 +180,12 @@
         "right": "Direito",
         "both": "Ambos"
       }
+    },
+    "stool_color_action": {
+      "options": {
+        "edit": "Editar",
+        "remove": "Remover"
+      }
     }
   },
   "services": {
@@ -182,6 +212,10 @@
         "time": {
           "name": "Hora",
           "description": "Quando aconteceu. Agora, se ficar vazio."
+        },
+        "color": {
+          "name": "Cor do cocó",
+          "description": "Uma das cores do bebé, pelo nome. Só numa fralda com cocó."
         }
       }
     },
@@ -600,12 +634,26 @@
     },
     "pumping_amount_zero": {
       "message": "Indica a quantidade extraída antes de registar a extração."
+    },
+    "color_on_wet": {
+      "message": "Uma fralda só de xixi não tem cor de cocó."
+    },
+    "unknown_stool_color": {
+      "message": "A cor {color} não está na lista de cores deste bebé: {colors}."
     }
   },
   "entity": {
     "binary_sensor": {
       "stool_prompt": {
-        "name": "Tipo de cocó por indicar"
+        "name": "Tipo de cocó por indicar",
+        "state_attributes": {
+          "needs_type": {
+            "name": "Falta o tipo"
+          },
+          "needs_color": {
+            "name": "Falta a cor"
+          }
+        }
       },
       "medication_due": {
         "name": "{medication} por dar",
@@ -698,6 +746,9 @@
       },
       "pumping_log": {
         "name": "Registar extração"
+      },
+      "stool_color": {
+        "name": "Cocó {color}"
       }
     },
     "calendar": {

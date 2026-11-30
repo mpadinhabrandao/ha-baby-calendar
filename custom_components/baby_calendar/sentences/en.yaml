@@ -6,10 +6,11 @@ intents:
   BabyCalendarLogDiaper:
     data:
       - sentences:
-          - "[<verb_diaper>] [a ]{diaper_content:content} diaper [{stool}] [<for_baby>] [<ago>]"
+          - "[<verb_diaper>] [a ]{diaper_content:content} diaper [<stool_answer>] [<for_baby>] [<ago>]"
           - "[<verb_diaper>] [a ]diaper [<for_baby>] {diaper_content:content} [<ago>]"
       - sentences:
-          - "<who> (pooped|did a poop|had a poop|had a dirty diaper|did a dirty diaper) [{stool}] [<ago>]"
+          - "<who> (pooped|did a poop|had a poop|had a dirty diaper|did a dirty diaper) [<stool_answer>] [<ago>]"
+          - "<who> (did|had) a <stool_answer> poop [<ago>]"
         slots:
           content: dirty
       - sentences:
@@ -19,8 +20,8 @@ intents:
   BabyCalendarSetStool:
     data:
       - sentences:
-          - "[it was |it's ]{stool}"
-          - "[the ](poop|stool) was {stool} [<of_baby>]"
+          - "[it was |it's ]<stool_answer>"
+          - "[the ](poop|stool) was <stool_answer> [<of_baby>]"
   BabyCalendarLogBottle:
     data:
       - sentences:
@@ -264,6 +265,7 @@ lists:
       - in: "pumpings"
         out: pumping
 expansion_rules:
+  stool_answer: "({stool} and {stool_color:color}|{stool_color:color} and {stool}|{stool} {stool_color:color}|{stool_color:color} {stool}|{stool}|{stool_color:color})"
   verb_diaper: "(changed|change|log|record)"
   who: "[the ][baby|{baby}|she|he]"
   for_baby: "(for|of) {baby}"

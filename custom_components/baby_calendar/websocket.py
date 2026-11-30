@@ -12,7 +12,16 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .const import CONF_BABY_ID, DOMAIN, MED_DOSE, MED_ID, MED_NAME, MED_SCHEDULE
+from . import stool_colors
+from .const import (
+    CONF_BABY_ID,
+    DOMAIN,
+    MED_DOSE,
+    MED_ID,
+    MED_NAME,
+    MED_SCHEDULE,
+    TRACKER_DIAPER,
+)
 from .models import BabyConfigEntry
 from .trackers import MEDICATION_KEY_PREFIX
 from .trackers.medication import medications
@@ -81,6 +90,16 @@ def babies(hass: HomeAssistant) -> list[dict[str, Any]]:
                     }
                     for med in medications(entry.options, active=True)
                 ],
+                "stool_colors": [
+                    {
+                        "id": color[stool_colors.COLOR_ID],
+                        "name": color[stool_colors.COLOR_NAME],
+                        "swatch": color[stool_colors.COLOR_SWATCH],
+                    }
+                    for color in stool_colors.active_for(baby_id)
+                ]
+                if TRACKER_DIAPER in data.trackers
+                else [],
                 "entities": entities,
             }
         )

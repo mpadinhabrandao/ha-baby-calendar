@@ -456,3 +456,47 @@ async def test_llm_asks_stool(hass: HomeAssistant) -> None:
     assert event.data["stool"] == "soft"
     assert "ask" not in (await call(hass, "log_diaper", content="wet")).data
     assert "ask: stool" in (await api(hass)).api_prompt
+
+
+async def test_llm_colour(hass: HomeAssistant) -> None:
+    """The diaper tool takes a colour by name, without case."""
+    hass.config.language = "pt"
+    await add_baby(hass, "Duarte")
+    logged = await call(hass, "log_diaper", content="dirty", color="Verde")
+
+    assert not logged.error, logged.data
+    assert "ask" not in logged.data
+    event = (await async_get_store(hass)).get_event(logged.data["entry_id"])
+    assert event.data == {"color": "green"}
+    status = await call(hass, "get_status")
+    assert "verde" in status.data["trackers"]["diaper"]["last"]["title"]
+
+
+async def test_llm_sets_the_colour_afterwards(hass: HomeAssistant) -> None:
+    """set_stool takes the type, the colour or both, and needs one of them."""
+    await add_baby(hass)
+    logged = await call(hass, "log_diaper", content="dirty")
+
+    assert (await call(hass, "set_stool")).error
+    result = await call(hass, "set_stool", stool="soft", color="yellow")
+
+    assert not result.error, result.data
+    event = (await async_get_store(hass)).get_event(logged.data["entry_id"])
+    assert event.data == {"stool": "soft", "color": "yellow"}
+    unknown = await call(hass, "set_stool", color="blue")
+    assert unknown.error
+
+
+async def test_prompt_lists_the_colours(hass: HomeAssistant) -> None:
+    """The prompt names each baby's stool colours."""
+    await add_baby(hass, "Duarte")
+    prompt = (await api(hass)).api_prompt
+    assert "stool colours yellow, green, brown, black, red, white" in prompt
+
+
+async def test_llm_unknown_colour_lists_them(hass: HomeAssistant) -> None:
+    """An unknown colour is refused with the baby's colours."""
+    await add_baby(hass)
+    result = await call(hass, "log_diaper", content="dirty", color="blue")
+    assert result.error
+    assert "yellow, green" in result.data["error"]

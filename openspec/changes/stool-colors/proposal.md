@@ -19,7 +19,7 @@ A diaper records the stool type (normal, soft, hard, diarrhea), but not its colo
 - **Calendar titles** add the colour: "💩 Fralda com cocó (mole, amarelo)".
 - **Voice, built-in agent:**
   - colours in the diaper sentences: "fez um cocó mole e amarelo", "fralda com cocó verde";
-  - the question becomes "Como era o cocó? Diz a consistência e a cor, por exemplo mole e amarelo.";
+  - the question becomes "Como era o cocó? Por exemplo, mole e amarelo?";
   - the answer may give the type, the colour or both: "amarelo", "mole e amarelo", "era verde".
   - The colour list in the sentence files is generated from each baby's colours, like the medications.
 - **Voice, LLM agents:**

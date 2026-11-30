@@ -24,6 +24,9 @@ log_diaper:
             - soft
             - hard
             - diarrhea
+    color:
+      selector:
+        text:
     notes:
       selector:
         text:
