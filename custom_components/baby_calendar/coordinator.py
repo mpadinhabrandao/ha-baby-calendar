@@ -90,6 +90,7 @@ class BabyCoordinator(DataUpdateCoordinator[BabyState]):
         # The baby's active medications.
         self.medications = medications or []
         self._cancel_expiry: Callable[[], None] | None = None
+        self._stopped = False
         # Medications whose dose is due, as of the last computation.
         self._due: set[str] = set()
         # Whether due events are fired; see async_announce_due.
@@ -104,6 +105,8 @@ class BabyCoordinator(DataUpdateCoordinator[BabyState]):
 
         @callback
         def stop() -> None:
+            # A refresh still running must not schedule a new expiry.
+            self._stopped = True
             cancel_midnight()
             if self._cancel_expiry is not None:
                 self._cancel_expiry()
@@ -262,7 +265,7 @@ class BabyCoordinator(DataUpdateCoordinator[BabyState]):
         if self._cancel_expiry is not None:
             self._cancel_expiry()
             self._cancel_expiry = None
-        if refresh_at is None:
+        if refresh_at is None or self._stopped:
             return
 
         async def _expired(_: datetime) -> None:
