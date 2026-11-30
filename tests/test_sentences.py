@@ -11,6 +11,7 @@ from custom_components.baby_calendar.sentences import HEADER, sentence_path
 
 from .test_intents import agent, baby, events, say, sentences_ready  # noqa: F401
 from .test_medication import add_medication
+from .test_stool_colors import edit_color
 
 
 def read(hass: HomeAssistant, language: str) -> dict:
@@ -131,3 +132,23 @@ async def test_reload_without_configuration_yaml(hass: HomeAssistant) -> None:
     await say(hass, "Bruno adormeceu")
 
     assert len(await events(hass, bruno)) == 1
+
+
+@pytest.mark.usefixtures("agent")
+async def test_renamed_colour_keeps_only_its_new_name(hass: HomeAssistant) -> None:
+    """A renamed default colour is listed by its new name only."""
+    hass.config.language = "pt"
+    entry = await baby(hass)
+    await edit_color(hass, entry, "amarelo", name="mostarda", swatch=[200, 160, 0])
+    await sentences_ready(hass)
+
+    for language in ("pt", "en"):
+        values = [
+            v["in"] for v in read(hass, language)["lists"]["stool_color"]["values"]
+        ]
+        assert "mostarda" in values
+        assert "amarelo" not in values
+        assert "yellow" not in values
+    assert "green" in [
+        v["in"] for v in read(hass, "en")["lists"]["stool_color"]["values"]
+    ]

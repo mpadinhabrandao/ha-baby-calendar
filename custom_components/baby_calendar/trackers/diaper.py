@@ -91,14 +91,19 @@ class DiaperTracker(Tracker):
                 translation_domain=DOMAIN, translation_key="color_on_wet"
             )
         if baby_id is not None and not is_active(baby_id, color):
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="unknown_stool_color",
-                translation_placeholders={
-                    "color": color,
-                    "colors": ", ".join(c[COLOR_NAME] for c in active_for(baby_id)),
-                },
-            )
+            raise _unknown_color(baby_id, color)
+
+    def spoken_color(self, fields: dict[str, Any], baby_id: str) -> dict[str, Any]:
+        """Turn a colour said by voice or an LLM into its id, by name only.
+
+        Ids stay for services and buttons: by voice "yellow" must not reach a
+        default colour the family renamed.
+        """
+        if not (color := fields.get(COLOR)):
+            return fields
+        if (found := find_by_name(baby_id, color)) is None:
+            raise _unknown_color(baby_id, color)
+        return {**fields, COLOR: found[COLOR_ID]}
 
     def normalise(self, fields: dict[str, Any], supplied: set[str]) -> dict[str, Any]:
         """Correcting the content to wet drops the stool type and colour."""
@@ -164,3 +169,14 @@ class DiaperTracker(Tracker):
 
 
 DIAPER = DiaperTracker()
+
+
+def _unknown_color(baby_id: str, color: str) -> ServiceValidationError:
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="unknown_stool_color",
+        translation_placeholders={
+            "color": color,
+            "colors": ", ".join(c[COLOR_NAME] for c in active_for(baby_id)),
+        },
+    )

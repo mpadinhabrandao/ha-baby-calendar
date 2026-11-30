@@ -283,3 +283,16 @@ async def test_prompt_needs_only_the_colour(hass: HomeAssistant) -> None:
     assert hass.states.get(eid(hass, entry, "binary_sensor", "stool_prompt")).state == (
         "off"
     )
+
+
+async def test_service_keeps_ids_after_a_rename(hass: HomeAssistant) -> None:
+    """The id list_events returns still works in update_event after a rename."""
+    entry = await add_baby(hass)
+    event_id = await log(hass, entry, content="dirty")
+    await edit_color(hass, entry, "yellow", name="mustard", swatch=[200, 160, 0])
+
+    await call(
+        hass, "update_event", {"event_id": event_id, "fields": {"color": "yellow"}}
+    )
+
+    assert (await stored(hass, event_id)).data == {"color": "yellow"}

@@ -681,3 +681,17 @@ async def test_regional_variant_gets_new_names(hass: HomeAssistant) -> None:
         {"color": "green"},
         {"color": "yellow"},
     ]
+
+
+@pytest.mark.usefixtures("agent")
+async def test_old_name_of_a_renamed_colour(hass: HomeAssistant) -> None:
+    """After amarelo becomes mostarda, neither amarelo nor yellow is accepted."""
+    entry = await pt_baby(hass)
+    assert await say(hass, "Duarte pooped yellow", language="en")
+    await edit_color(hass, entry, "amarelo", name="mostarda", swatch=[200, 160, 0])
+    await sentences_ready(hass)
+
+    await say(hass, "fez um cocó amarelo")
+    await say(hass, "Duarte pooped yellow", language="en")
+
+    assert [event.data for event in await events(hass, entry)] == [{"color": "yellow"}]
