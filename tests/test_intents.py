@@ -1,6 +1,7 @@
 """Tests for the built-in agent's sentences and intents."""
 
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -31,7 +32,8 @@ async def sentences_ready(hass: HomeAssistant) -> None:
 
 @pytest.fixture
 async def agent(hass: HomeAssistant) -> None:
-    """Set up the built-in conversation agent."""
+    """Set up the built-in conversation agent, with an empty configuration.yaml."""
+    Path(hass.config.path("configuration.yaml")).write_text("", encoding="utf-8")
     assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "conversation", {})
 
@@ -663,3 +665,19 @@ async def test_no_colours_asks_the_type_only(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     reply = await say(hass, "fez um cocó")
     assert reply.endswith("Como era o cocó: normal, mole, duro ou com diarreia?")
+
+
+@pytest.mark.usefixtures("agent")
+async def test_regional_variant_gets_new_names(hass: HomeAssistant) -> None:
+    """A rename reaches a regional variant the agent already loaded, like pt-PT."""
+    entry = await pt_baby(hass)
+    await say(hass, "fez um cocó verde", language="pt-PT")
+    await edit_color(hass, entry, "amarelo", name="mostarda", swatch=[200, 160, 0])
+    await sentences_ready(hass)
+
+    await say(hass, "fez um cocó mostarda", language="pt-PT")
+
+    assert [event.data for event in await events(hass, entry)] == [
+        {"color": "green"},
+        {"color": "yellow"},
+    ]

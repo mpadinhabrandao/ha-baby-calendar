@@ -16,6 +16,7 @@ from typing import Any, Final
 import yaml
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.util.hass_dict import HassKey
 
@@ -145,14 +146,23 @@ def _delete(paths: list[Path]) -> bool:
 
 
 async def _reload_agent(hass: HomeAssistant) -> None:
-    """Make the built-in agent read our languages' sentences again."""
+    """Make the built-in agent read our sentences again, for every language.
+
+    The agent keeps a cache per language code, such as "pt" and "pt-PT", so a
+    reload for "pt" alone leaves regional variants with the old lists.
+    """
     if not hass.services.has_service("conversation", "reload"):
         return
-    for language in LANGUAGES:
-        # With a language, the reload leaves configuration.yaml alone.
-        await hass.services.async_call(
-            "conversation", "reload", {"language": language}, blocking=True
-        )
+    try:
+        # Without a language the agent drops every language's cache; it also
+        # reads the conversation section of configuration.yaml again.
+        await hass.services.async_call("conversation", "reload", {}, blocking=True)
+    except (HomeAssistantError, OSError) as err:
+        _LOGGER.debug("Reloading the agent for each language instead: %s", err)
+        for language in LANGUAGES:
+            await hass.services.async_call(
+                "conversation", "reload", {"language": language}, blocking=True
+            )
 
 
 async def async_write(hass: HomeAssistant) -> None:
