@@ -14,7 +14,7 @@
 
 ## 3. Real instance
 
-- [ ] 3.1 After the merge, install through the Marketplace and restart. For the Teste baby, through the Assist pipeline:
+- [x] 3.1 After the merge, install through the Marketplace and restart. For the Teste baby, through the Assist pipeline:
   - "qual foi o último lado?", "quantas fraldas hoje?" and "já deu o medicamento?", checking `processed_locally` and the answers against `list_events`;
   - a free question to OpenAI, "quantas vezes mamou nas últimas 6 horas?", checking the answer against `list_events`.
 
