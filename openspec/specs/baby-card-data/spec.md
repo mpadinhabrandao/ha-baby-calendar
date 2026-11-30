@@ -14,11 +14,21 @@ When the integration is loaded, it SHALL serve the cards' module and add it to e
 - **THEN** the Baby Calendar cards are in the card picker of every dashboard
 
 ### Requirement: Baby description subscription
-The integration SHALL offer a WebSocket subscription that sends, for every baby, its name, device id, enabled trackers, active medications with their name and dose text, and the entity id of each of its entities by purpose, and sends it again whenever a baby is added, removed or reconfigured.
+The integration SHALL offer a WebSocket subscription that sends, for every baby:
+- its name, device id and enabled trackers;
+- its active medications with their name and dose text;
+- its active stool colours with their id, name and swatch;
+- the entity id of each of its entities by purpose.
+
+It SHALL send them again whenever a baby is added, removed or reconfigured.
 
 #### Scenario: Medication added
 - **WHEN** a card is subscribed and a medication is added to the baby
 - **THEN** the card receives the baby again with the new medication and its entity ids
+
+#### Scenario: Colour renamed
+- **WHEN** a card is subscribed and a stool colour is renamed
+- **THEN** the card receives the baby again with the new name
 
 #### Scenario: Not an administrator
 - **WHEN** a non-administrator user's card subscribes

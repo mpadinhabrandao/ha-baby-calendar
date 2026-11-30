@@ -18,11 +18,21 @@ Each calendar SHALL show events of any date for which events of its group are re
 - **THEN** those bottles still appear in the Feeding calendar
 
 ### Requirement: Event titles
-Each calendar event SHALL have a title made of an emoji identifying the kind of event followed by its details, in the language of the Home Assistant instance: the diaper content and stool type, the bottle amount and content, the breastfeeding side and duration, or the sleep duration. An in-progress event SHALL say so instead of a duration. A tracker added by a later change SHALL define its own title.
+Each calendar event SHALL have a title made of an emoji identifying the kind of event followed by its details, in the language of the Home Assistant instance:
+- the diaper content, stool type and stool colour;
+- the bottle amount and content;
+- the breastfeeding side and duration;
+- the sleep duration.
+
+An in-progress event SHALL say so instead of a duration. A tracker added by a later change SHALL define its own title.
 
 #### Scenario: Dirty diaper
 - **WHEN** a dirty diaper with the stool type soft is recorded on an English instance
 - **THEN** its calendar title is "💩 Dirty diaper (soft)"
+
+#### Scenario: Dirty diaper with colour
+- **WHEN** a dirty diaper with the stool type soft and the colour yellow is recorded on an English instance
+- **THEN** its calendar title is "💩 Dirty diaper (soft, yellow)"
 
 #### Scenario: Bottle in Portuguese
 - **WHEN** a 90 ml formula bottle is recorded on a Portuguese instance

@@ -24,7 +24,7 @@
 
 ## 5. Real instance
 
-- [ ] 5.1 After the merge, install through the Marketplace and restart. On the Teste baby:
+- [x] 5.1 After the merge, install through the Marketplace and restart. On the Teste baby:
   - check the six colours in the options and rename one;
   - in Chrome, tap "Cocó", then a type and a colour in the Diapers card, and check the title in the calendar;
   - through the Assist pipeline, "o Teste fez um cocó mole e amarelo" and "fez cocó" then "verde", checking `list_events`.
