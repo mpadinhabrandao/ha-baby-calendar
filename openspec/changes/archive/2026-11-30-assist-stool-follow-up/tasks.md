@@ -16,7 +16,7 @@
 
 ## 4. Real instance
 
-- [ ] 4.1 After the merge, install through the Marketplace and restart. For the Teste baby, through the Assist pipeline, say "o Teste fez um coco" and, in the same conversation, "mole". Check `processed_locally` and the stool type in `list_events`. Record whether `continue_conversation` is true after the first reply, through the built-in agent and through OpenAI.
+- [x] 4.1 After the merge, install through the Marketplace and restart. For the Teste baby, through the Assist pipeline, say "o Teste fez um coco" and, in the same conversation, "mole". Check `processed_locally` and the stool type in `list_events`. Record whether `continue_conversation` is true after the first reply, through the built-in agent and through OpenAI.
 
 ## Workflow follow-up
 
