@@ -67,11 +67,19 @@ When an action fails, the card SHALL show the message from Home Assistant and ke
 - **THEN** the card says the entry was not recorded
 
 ### Requirement: Diapers card
-The Diapers card SHALL offer wet, dirty and both. While the baby's stool type prompt is on, it SHALL ask the stool type, as optional, until a type is chosen or the prompt ends.
+The Diapers card SHALL offer wet, dirty and both. While the baby's stool type prompt is on, it SHALL ask, as optional, the stool type and the colour in separate rows, the colours showing their swatch. Each row SHALL disappear once answered. A close button SHALL hide the question on that device.
 
 #### Scenario: Dirty diaper with its type
 - **WHEN** the parent taps "Dirty" and then "Soft"
-- **THEN** the diaper's stool type is soft and the question disappears
+- **THEN** the diaper's stool type is soft and the type row disappears
+
+#### Scenario: Colour
+- **WHEN** the parent taps "Dirty", then "Soft", then the yellow chip
+- **THEN** the diaper has the type soft and the colour yellow and the question disappears
+
+#### Scenario: Closed
+- **WHEN** the parent taps "Dirty" and then the close button
+- **THEN** the question disappears on that device and the diaper keeps no type and no colour
 
 ### Requirement: Bottle card
 The Bottle card SHALL show the amount it will record as a value, not a button, between buttons lowering and raising it by 10 ml, then the content choices, then one "Log bottle" button that records it. The amount and content SHALL be kept for the next bottle. Changing the amount or the content SHALL record nothing.
