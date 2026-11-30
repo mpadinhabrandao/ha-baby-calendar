@@ -6,6 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.baby_calendar.const import (
@@ -185,3 +186,18 @@ async def test_purge_with_nothing_to_delete(hass: HomeAssistant) -> None:
         )
 
     assert err.value.translation_key == "purge_no_history"
+
+
+async def test_no_expiry_timer_after_unload(hass: HomeAssistant) -> None:
+    """A refresh that was running when the baby unloaded schedules nothing.
+
+    The refresh computes in the executor and schedules its expiry when it
+    comes back, which can be after the unload.
+    """
+    entry = await add_baby(hass)
+    coordinator = entry.runtime_data.coordinator
+    await hass.config_entries.async_unload(entry.entry_id)
+
+    coordinator._schedule_expiry(int(dt_util.utcnow().timestamp()) + 3600)
+
+    assert coordinator._cancel_expiry is None
