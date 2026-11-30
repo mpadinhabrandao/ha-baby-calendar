@@ -2,6 +2,7 @@
 
 import asyncio
 import shutil
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -87,19 +88,36 @@ async def setup_reminder(hass: HomeAssistant, **inputs: Any) -> list:
     return calls
 
 
-async def settle(hass: HomeAssistant, until=lambda: False) -> None:
+# How long to wait, in real time, for a condition a test expects.
+REAL_TIMEOUT = 10.0
+REAL_STEP = 0.01
+
+
+async def settle(hass: HomeAssistant, until=None) -> None:
     """Let the loop and the store's executor jobs run.
 
     The automation keeps running while it waits to repeat, so waiting for
     every task to finish would never return, and the clock is frozen, so
-    sleeping would never return either. Run until ``until`` holds, then a
-    little more so the automation reaches its next wait.
+    asyncio.sleep with a delay would never return either. Run a fixed number
+    of quick rounds, or until ``until`` holds. A store write can take longer
+    than those rounds on a slow machine, so when ``until`` still does not
+    hold, keep waiting in real time, sleeping in the executor, up to
+    REAL_TIMEOUT. Then run a little more so the automation reaches its next
+    wait.
     """
+    done = until or (lambda: False)
     for _ in range(2000):
-        if until():
+        if done():
             break
         await hass.async_add_executor_job(lambda: None)
         await asyncio.sleep(0)
+    if until is not None:
+        for _ in range(int(REAL_TIMEOUT / REAL_STEP)):
+            if until():
+                break
+            # time.sleep is not frozen; it runs in the executor, so the loop
+            # and the store keep going meanwhile.
+            await hass.async_add_executor_job(time.sleep, REAL_STEP)
     for _ in range(20):
         await asyncio.sleep(0)
 
@@ -110,7 +128,7 @@ async def move_to(
     """Move the clock, fire the time listeners and timers, and settle."""
     freezer.move_to(when)
     async_fire_time_changed(hass, when)
-    await settle(hass, until or (lambda: False))
+    await settle(hass, until)
 
 
 def messages(calls: list) -> list[str]:
