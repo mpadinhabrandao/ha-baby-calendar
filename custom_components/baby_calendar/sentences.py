@@ -56,24 +56,20 @@ def _values(names: list[tuple[str, str]]) -> list[dict[str, str]]:
 
 
 def _color_names(babies: list[Any], language: str) -> list[tuple[str, str]]:
-    """Return the babies' active colour names, then the language's defaults.
+    """Return the names the babies' active colours answer to in a language.
 
-    A baby's colour is matched by name when it is set; a default colour of
-    another language comes out as its id, which every baby also accepts.
+    That is each colour's own name and, for a default colour not renamed,
+    its default name in this language. The handler resolves the name within
+    the baby, so a name another baby renamed is refused for that baby.
     """
     names: list[tuple[str, str]] = []
     seen: set[str] = set()
     for entry in babies:
         for color in stool_colors.active_for(entry.runtime_data.baby_id):
-            name = color[stool_colors.COLOR_NAME]
-            if (key := plain(name)) not in seen:
-                seen.add(key)
-                names.append((name, name))
-    for color in stool_colors.default_colors(language):
-        name = color[stool_colors.COLOR_NAME]
-        if (key := plain(name)) not in seen:
-            seen.add(key)
-            names.append((name, color[stool_colors.COLOR_ID]))
+            for name in stool_colors.spoken_names(color, language):
+                if (key := plain(name)) not in seen:
+                    seen.add(key)
+                    names.append((name, name))
     return names
 
 

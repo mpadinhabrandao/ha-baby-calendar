@@ -35,6 +35,7 @@ from .services import (
 )
 from .store import Event
 from .trackers import TRACKERS
+from .trackers.diaper import DIAPER
 from .trackers.timed import TimedTracker
 from .voice import (
     TRACKER_NAMES,
@@ -158,6 +159,10 @@ class SetStoolIntentHandler(intent.IntentHandler):
         color = _slot(intent_obj, "color")
         try:
             entry = _stool_baby(hass, intent_obj)
+            if color:
+                color = DIAPER.spoken_color(
+                    {"color": color}, entry.runtime_data.baby_id
+                )["color"]
             event = await async_set_stool_details(hass, entry, stool=stool, color=color)
         except VoiceError as err:
             response.async_set_speech(str(err))
@@ -231,9 +236,10 @@ def _log(key: str) -> Record:
     async def record(
         hass: HomeAssistant, entry: BabyConfigEntry, intent_obj: intent.Intent
     ) -> Event:
-        return await async_log(
-            hass, entry, tracker, _fields(intent_obj), when=_when(intent_obj)
-        )
+        fields = _fields(intent_obj)
+        if tracker is DIAPER:
+            fields = DIAPER.spoken_color(fields, entry.runtime_data.baby_id)
+        return await async_log(hass, entry, tracker, fields, when=_when(intent_obj))
 
     return record
 

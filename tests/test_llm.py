@@ -17,6 +17,7 @@ from custom_components.baby_calendar.services import now_ts
 from .conftest import add_baby
 from .test_diaper import value
 from .test_medication import add_medication
+from .test_stool_colors import edit_color
 
 PREFIX = "baby_calendar__"
 
@@ -500,3 +501,17 @@ async def test_llm_unknown_colour_lists_them(hass: HomeAssistant) -> None:
     result = await call(hass, "log_diaper", content="dirty", color="blue")
     assert result.error
     assert "yellow, green" in result.data["error"]
+
+
+async def test_llm_colour_by_name_only(hass: HomeAssistant) -> None:
+    """The LLM gives colours by name; a renamed default's old name is refused."""
+    entry = await add_baby(hass)
+    await edit_color(hass, entry, "yellow", name="mustard", swatch=[200, 160, 0])
+
+    refused = await call(hass, "log_diaper", content="dirty", color="yellow")
+    logged = await call(hass, "log_diaper", content="dirty", color="Mustard")
+
+    assert refused.error
+    assert "mustard" in refused.data["error"]
+    event = (await async_get_store(hass)).get_event(logged.data["entry_id"])
+    assert event.data == {"color": "yellow"}

@@ -45,7 +45,7 @@ from .trackers.base import Tracker
 from .trackers.bottle import CONTENTS as BOTTLE_CONTENTS
 from .trackers.breastfeeding import SIDES as BREAST_SIDES
 from .trackers.diaper import CONTENTS as DIAPER_CONTENTS
-from .trackers.diaper import STOOLS
+from .trackers.diaper import DIAPER, STOOLS
 from .trackers.medication import medications
 from .trackers.pumping import SIDES as PUMPING_SIDES
 from .trackers.timed import TimedTracker
@@ -223,11 +223,14 @@ def _tracker_fields(tracker: Tracker, args: dict) -> dict[str, Any]:
 
 def _log_tool(tracker: Tracker) -> Tool:
     async def run(hass: HomeAssistant, entry: BabyConfigEntry, args: dict) -> Event:
+        fields = _tracker_fields(tracker, args)
+        if tracker is DIAPER:
+            fields = DIAPER.spoken_color(fields, entry.runtime_data.baby_id)
         return await async_log(
             hass,
             entry,
             tracker,
-            _tracker_fields(tracker, args),
+            fields,
             when=resolve_time(args),
             notes=args.get("notes"),
         )
@@ -296,8 +299,13 @@ def _stool_tool() -> Tool:
     async def run(hass: HomeAssistant, entry: BabyConfigEntry, args: dict) -> Event:
         if not args.get("stool") and not args.get("color"):
             raise VoiceError("Give the stool type, the colour or both.")
+        color = args.get("color")
+        if color:
+            color = DIAPER.spoken_color({"color": color}, entry.runtime_data.baby_id)[
+                "color"
+            ]
         return await async_set_stool_details(
-            hass, entry, stool=args.get("stool"), color=args.get("color")
+            hass, entry, stool=args.get("stool"), color=color
         )
 
     return BabyTool(

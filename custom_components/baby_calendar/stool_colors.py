@@ -103,12 +103,40 @@ def is_active(baby_id: str, color_id: str) -> bool:
 
 
 def find_by_name(baby_id: str, name: str) -> dict[str, Any] | None:
-    """Return a baby's active colour by name, ignoring case and accents."""
+    """Return a baby's active colour by name, ignoring case and accents.
+
+    A default colour the family has not renamed also answers to its default
+    name in the other languages, such as "yellow" for "amarelo".
+    """
     wanted = plain(name)
     for color in _BY_BABY.get(baby_id, ()):
-        if color.get(COLOR_ACTIVE, True) and plain(color[COLOR_NAME]) == wanted:
+        if color.get(COLOR_ACTIVE, True) and wanted in {
+            plain(spoken) for spoken in spoken_names(color)
+        }:
             return color
     return None
+
+
+def spoken_names(color: dict[str, Any], language: str | None = None) -> list[str]:
+    """Return the names a colour answers to: its own, then its default ones.
+
+    With a language, only that language's default name is added.
+    """
+    names = [color[COLOR_NAME]]
+    defaults = next(
+        (names for default_id, _, names in DEFAULTS if default_id == color[COLOR_ID]),
+        None,
+    )
+    if defaults is None or plain(color[COLOR_NAME]) not in {
+        plain(default) for default in defaults.values()
+    }:
+        return names
+    if language is not None:
+        base = language.split("-")[0].lower()
+        extra = [defaults[base]] if base in defaults else []
+    else:
+        extra = list(defaults.values())
+    return names + [n for n in extra if plain(n) != plain(color[COLOR_NAME])]
 
 
 def active_for(baby_id: str) -> list[dict[str, Any]]:
