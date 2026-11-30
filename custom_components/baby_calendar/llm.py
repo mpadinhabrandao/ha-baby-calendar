@@ -516,9 +516,16 @@ def _prompt(babies: list[BabyConfigEntry]) -> str:
         "After recording, confirm in one short sentence what was recorded and when; "
         "for an entry with an end, say from when to when. "
         "To undo, delete the entry by the entry_id the tool returned.",
+        "Fill only what the person said: never add a stool type, colour, "
+        "amount, side, unit or notes they did not say, and never pick a default "
+        "for them. Leave an optional field out instead.",
+        "A sentence saying the baby pooped or peed is a new diaper: record it "
+        "with baby_calendar__log_diaper, even if a diaper was recorded minutes "
+        "ago.",
         "When a result has ask: stool, ask how the poop was (normal, soft, hard "
         "or diarrhea, and its colour when the baby has stool colours) and set "
-        "what is answered with baby_calendar__set_stool.",
+        "what is answered with baby_calendar__set_stool. Use set_stool only for "
+        "that answer.",
         "For questions about the babies (last feed, side, diapers today, sleep, "
         "medications), use baby_calendar__get_status, or "
         "baby_calendar__list_entries for a period; do not guess or read other "

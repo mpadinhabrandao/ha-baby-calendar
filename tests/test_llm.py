@@ -500,3 +500,12 @@ async def test_llm_unknown_colour_lists_them(hass: HomeAssistant) -> None:
     result = await call(hass, "log_diaper", content="dirty", color="blue")
     assert result.error
     assert "yellow, green" in result.data["error"]
+
+
+async def test_prompt_only_what_was_said(hass: HomeAssistant) -> None:
+    """The prompt forbids filling fields nobody said and reusing set_stool."""
+    await add_baby(hass)
+    prompt = (await api(hass)).api_prompt
+    assert "Fill only what the person said" in prompt
+    assert "is a new diaper" in prompt
+    assert "Use set_stool only for that answer." in prompt
