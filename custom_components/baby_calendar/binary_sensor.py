@@ -30,9 +30,10 @@ async def async_setup_entry(
 
 
 class StoolPromptBinarySensor(BabyEntity, BinarySensorEntity):
-    """On while the dirty diaper just logged still has no stool type.
+    """On while the dirty diaper just logged lacks a stool type or colour.
 
-    A dashboard shows the stool type buttons only while this is on.
+    A dashboard shows the stool type and colour buttons only while this is
+    on; the attributes say which of the two is missing.
     """
 
     _attr_icon = "mdi:emoticon-poop-outline"
@@ -45,6 +46,15 @@ class StoolPromptBinarySensor(BabyEntity, BinarySensorEntity):
     @override
     def is_on(self) -> bool:
         return bool(self.coordinator.data[TRACKER_DIAPER]["stool_prompt"])
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, bool]:
+        values = self.coordinator.data[TRACKER_DIAPER]
+        return {
+            "needs_type": bool(values["stool_needs_type"]),
+            "needs_color": bool(values["stool_needs_color"]),
+        }
 
 
 class MedicationDueBinarySensor(MedicationEntity, BinarySensorEntity):

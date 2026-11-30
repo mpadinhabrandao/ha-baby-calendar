@@ -50,6 +50,12 @@ def attrs(hass: HomeAssistant, entry: ConfigEntry, key: str) -> dict[str, Any]:
     return dict(hass.states.get(eid(hass, entry, "sensor", key)).attributes)
 
 
+def prompt_needs(hass: HomeAssistant, entry: ConfigEntry) -> tuple[bool, bool]:
+    """Return whether the stool prompt needs the type and the colour."""
+    state = hass.states.get(eid(hass, entry, "binary_sensor", "stool_prompt"))
+    return state.attributes["needs_type"], state.attributes["needs_color"]
+
+
 async def press(hass: HomeAssistant, entry: ConfigEntry, key: str) -> None:
     """Press one of a baby's buttons."""
     await hass.services.async_call(
@@ -255,14 +261,19 @@ async def test_stool_button_with_no_diaper(hass: HomeAssistant) -> None:
 
 
 async def test_prompt_appears_and_is_answered(hass: HomeAssistant) -> None:
-    """The prompt turns on after a dirty change and off once a type is set."""
+    """The prompt asks type and colour, and turns off once both are set."""
     entry = await add_baby(hass)
     assert value(hass, entry, "binary_sensor", "stool_prompt") == STATE_OFF
 
     await press(hass, entry, "diaper_dirty")
     assert value(hass, entry, "binary_sensor", "stool_prompt") == STATE_ON
+    assert prompt_needs(hass, entry) == (True, True)
 
     await press(hass, entry, "stool_normal")
+    assert value(hass, entry, "binary_sensor", "stool_prompt") == STATE_ON
+    assert prompt_needs(hass, entry) == (False, True)
+
+    await press(hass, entry, "stool_color_yellow")
     assert value(hass, entry, "binary_sensor", "stool_prompt") == STATE_OFF
 
 

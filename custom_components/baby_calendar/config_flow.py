@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
+from . import stool_colors
 from .const import (
     CONF_BABY_ID,
     CONF_BIRTH_DATE,
@@ -27,6 +28,7 @@ from .const import (
     MED_NAME,
     MED_SCHEDULE,
     MED_SINCE,
+    TRACKER_DIAPER,
     TRACKER_KEYS,
 )
 from .data import async_get_store, async_run
@@ -37,6 +39,9 @@ STEP_DETAILS = "details"
 STEP_MEDICATIONS = "medications"
 STEP_ADD_MEDICATION = "add_medication"
 STEP_PICK_MEDICATION = "pick_medication"
+STEP_STOOL_COLORS = "stool_colors"
+STEP_ADD_STOOL_COLOR = "add_stool_color"
+STEP_PICK_STOOL_COLOR = "pick_stool_color"
 STEP_HISTORY_RESTORE = "restore"
 STEP_HISTORY_START_EMPTY = "start_empty"
 
@@ -202,16 +207,18 @@ class BabyCalendarOptionsFlow(OptionsFlow):
     """Edit a baby: details and trackers, or its medications."""
 
     def __init__(self) -> None:
-        """Start with no medication picked."""
+        """Start with no medication or colour picked."""
         self._med_id: str | None = None
+        self._color_id: str | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose what to edit."""
-        return self.async_show_menu(
-            step_id="init", menu_options=[STEP_DETAILS, STEP_MEDICATIONS]
-        )
+        options = [STEP_DETAILS, STEP_MEDICATIONS]
+        if TRACKER_DIAPER in self.config_entry.options.get(CONF_TRACKERS, []):
+            options.append(STEP_STOOL_COLORS)
+        return self.async_show_menu(step_id="init", menu_options=options)
 
     async def async_step_details(
         self, user_input: dict[str, Any] | None = None
@@ -344,11 +351,194 @@ class BabyCalendarOptionsFlow(OptionsFlow):
             errors=errors,
         )
 
+    async def async_step_stool_colors(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a stool colour, or pick one to change."""
+        return self.async_show_menu(
+            step_id="stool_colors",
+            menu_options=[STEP_ADD_STOOL_COLOR, STEP_PICK_STOOL_COLOR],
+        )
+
+    async def async_step_add_stool_color(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a stool colour."""
+        self._color_id = None
+        return await self.async_step_stool_color(user_input)
+
+    async def async_step_pick_stool_color(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Pick a stool colour and whether to edit or remove it."""
+        offered = stool_colors.active(
+            dict(self.config_entry.options), self.hass.config.language
+        )
+        if user_input is not None:
+            self._color_id = user_input[stool_colors.COLOR_ID]
+            if user_input[ACTION] == ACTION_EDIT:
+                return await self.async_step_stool_color()
+            return self._save_stool_colors(
+                [
+                    {**color, stool_colors.COLOR_ACTIVE: False}
+                    if color[stool_colors.COLOR_ID] == self._color_id
+                    else color
+                    for color in self._stool_colors()
+                ]
+            )
+
+        return self.async_show_form(
+            step_id="pick_stool_color",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(stool_colors.COLOR_ID): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=[
+                                selector.SelectOptionDict(
+                                    value=color[stool_colors.COLOR_ID],
+                                    label=color[stool_colors.COLOR_NAME],
+                                )
+                                for color in offered
+                            ]
+                        )
+                    ),
+                    probatio.Required(
+                        ACTION, default=ACTION_EDIT
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=[ACTION_EDIT, ACTION_REMOVE],
+                            mode=selector.SelectSelectorMode.LIST,
+                            translation_key="stool_color_action",
+                        )
+                    ),
+                }
+            ),
+        )
+
+    async def async_step_stool_color(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Enter a stool colour's name and swatch."""
+        all_colors = self._stool_colors()
+        existing = next(
+            (c for c in all_colors if c[stool_colors.COLOR_ID] == self._color_id),
+            None,
+        )
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            name = str(user_input.get(stool_colors.COLOR_NAME, "")).strip()
+            swatch = _rgb_to_hex(user_input.get(stool_colors.COLOR_SWATCH))
+            same_name = _same_name(all_colors, name, self._color_id)
+            if not name:
+                errors[stool_colors.COLOR_NAME] = "name_required"
+            elif same_name is not None and same_name.get(
+                stool_colors.COLOR_ACTIVE, True
+            ):
+                errors[stool_colors.COLOR_NAME] = "color_in_use"
+            elif existing is not None:
+                return self._save_stool_colors(
+                    [
+                        {
+                            **color,
+                            stool_colors.COLOR_NAME: name,
+                            stool_colors.COLOR_SWATCH: swatch,
+                        }
+                        if color is existing
+                        else color
+                        for color in all_colors
+                    ]
+                )
+            elif same_name is not None:
+                # A removed colour comes back under its old id.
+                return self._save_stool_colors(
+                    [
+                        {
+                            **color,
+                            stool_colors.COLOR_NAME: name,
+                            stool_colors.COLOR_SWATCH: swatch,
+                            stool_colors.COLOR_ACTIVE: True,
+                        }
+                        if color is same_name
+                        else color
+                        for color in all_colors
+                    ]
+                )
+            else:
+                return self._save_stool_colors(
+                    [*all_colors, stool_colors.new_color(name, swatch)]
+                )
+
+        values = user_input or {
+            stool_colors.COLOR_NAME: existing[stool_colors.COLOR_NAME]
+            if existing
+            else "",
+            stool_colors.COLOR_SWATCH: _hex_to_rgb(
+                existing[stool_colors.COLOR_SWATCH] if existing else DEFAULT_SWATCH
+            ),
+        }
+        return self.async_show_form(
+            step_id="stool_color",
+            data_schema=probatio.Schema(
+                {
+                    _suggested(
+                        stool_colors.COLOR_NAME, values, required=True
+                    ): selector.TextSelector(),
+                    probatio.Required(
+                        stool_colors.COLOR_SWATCH,
+                        default=values.get(stool_colors.COLOR_SWATCH)
+                        or _hex_to_rgb(DEFAULT_SWATCH),
+                    ): selector.ColorRGBSelector(),
+                }
+            ),
+            errors=errors,
+        )
+
+    def _stool_colors(self) -> list[dict[str, Any]]:
+        return stool_colors.colors(
+            dict(self.config_entry.options), self.hass.config.language
+        )
+
+    def _save_stool_colors(self, colors: list[dict[str, Any]]) -> ConfigFlowResult:
+        """Save the colour list; the entry reloads with the new buttons."""
+        return self.async_create_entry(
+            data={**self.config_entry.options, stool_colors.CONF_STOOL_COLORS: colors}
+        )
+
     def _save_medications(self, meds: list[dict]) -> ConfigFlowResult:
         """Save the medication list; the entry reloads with the new entities."""
         return self.async_create_entry(
             data={**self.config_entry.options, CONF_MEDICATIONS: meds}
         )
+
+
+DEFAULT_SWATCH = "#8A6A3A"
+
+
+def _same_name(
+    colors: list[dict[str, Any]], name: str, own_id: str | None
+) -> dict[str, Any] | None:
+    """Return another colour with this name, ignoring case and accents."""
+    wanted = stool_colors.plain(name)
+    return next(
+        (
+            color
+            for color in colors
+            if color[stool_colors.COLOR_ID] != own_id
+            and stool_colors.plain(color[stool_colors.COLOR_NAME]) == wanted
+        ),
+        None,
+    )
+
+
+def _rgb_to_hex(rgb: Any) -> str:
+    if not rgb or len(rgb) != 3:
+        return DEFAULT_SWATCH
+    return "#{:02X}{:02X}{:02X}".format(*(max(0, min(255, int(c))) for c in rgb))
+
+
+def _hex_to_rgb(swatch: str) -> list[int]:
+    value = swatch.lstrip("#")
+    return [int(value[i : i + 2], 16) for i in (0, 2, 4)]
 
 
 def _inactive_word(language: str) -> str:

@@ -18,7 +18,7 @@ from homeassistant.helpers import intent
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
-from . import queries
+from . import queries, stool_colors
 from .const import DOMAIN, MED_ID, MED_NAME
 from .models import BabyConfigEntry
 from .queries import base
@@ -26,7 +26,7 @@ from .services import (
     async_delete,
     async_log,
     async_log_dose,
-    async_set_stool,
+    async_set_stool_details,
     async_start_timer,
     async_stop_timer,
     entry_for_baby,
@@ -41,10 +41,10 @@ from .voice import (
     VoiceError,
     async_error_message,
     describe,
-    needs_stool,
     recorded_text,
     resolve_baby,
     spoken,
+    stool_question,
     text,
 )
 
@@ -137,38 +137,42 @@ class BabyIntentHandler(intent.IntentHandler):
             return response
         remember(hass, entry, event)
         reply = recorded_text(language, describe(hass, entry, event))
-        if needs_stool(event):
+        if (question := stool_question(event)) is not None:
             # A reply that ends with "?" keeps the conversation open.
-            reply = f"{reply} {text(language, 'ask_stool')}"
+            reply = f"{reply} {text(language, question)}"
         response.async_set_speech(reply)
         return response
 
 
 class SetStoolIntentHandler(intent.IntentHandler):
-    """Set the stool type on the latest dirty diaper, as the buttons do."""
+    """Set the stool type and colour on the latest dirty diaper, as the buttons do."""
 
     intent_type = intent_type("SetStool")
 
     @override
     async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
-        """Set the type and confirm it."""
+        """Set the type, the colour or both, and confirm them."""
         hass, language = intent_obj.hass, intent_obj.language
         response = intent_obj.create_response()
         stool = _slot(intent_obj, "stool")
+        color = _slot(intent_obj, "color")
         try:
             entry = _stool_baby(hass, intent_obj)
-            await async_set_stool(hass, entry, stool)
+            event = await async_set_stool_details(hass, entry, stool=stool, color=color)
         except VoiceError as err:
             response.async_set_speech(str(err))
             return response
         except HomeAssistantError as err:
             response.async_set_speech(await async_error_message(hass, err, language))
             return response
-        response.async_set_speech(
-            text(
-                language, "stool_set", stool=STOOL_WORDS[queries.base(language)][stool]
-            )
-        )
+        base = queries.base(language)
+        words = []
+        if stool:
+            words.append(STOOL_WORDS[base][stool])
+        if (color_id := event.data.get("color")) and color:
+            words.append(stool_colors.color_name(event.baby_id, color_id))
+        joiner = " e " if base == "pt" else " and "
+        response.async_set_speech(text(language, "stool_set", stool=joiner.join(words)))
         return response
 
 
@@ -208,7 +212,7 @@ def _fields(intent_obj: intent.Intent) -> dict[str, Any]:
     """Return a tracker's fields from the slots that carry them."""
     language = intent_obj.language
     fields: dict[str, Any] = {}
-    for name in ("content", "stool", "side"):
+    for name in ("content", "stool", "color", "side"):
         if (value := _slot(intent_obj, name)) is not None:
             fields[name] = value
     if (amount := _slot(intent_obj, "amount")) is not None:

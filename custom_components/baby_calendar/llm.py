@@ -22,6 +22,7 @@ from homeassistant.helpers.llm import (
 )
 from homeassistant.util import dt as dt_util
 
+from . import stool_colors
 from .const import DOMAIN, MED_DOSE, MED_NAME
 from .data import async_get_store, async_run
 from .models import BabyConfigEntry
@@ -31,7 +32,7 @@ from .services import (
     async_log,
     async_log_dose,
     async_log_duration,
-    async_set_stool,
+    async_set_stool_details,
     async_start_timer,
     async_stop_timer,
     event_and_entry,
@@ -80,6 +81,11 @@ _FIELDS: Final[dict[str, dict[Any, Any]]] = {
         probatio.Optional(
             "stool", description="Consistency of the poop, only for a dirty diaper"
         ): probatio.In(STOOLS),
+        probatio.Optional(
+            "color",
+            description="Colour of the poop, one of the baby's stool colours by "
+            "name, only for a dirty diaper",
+        ): str,
     },
     "bottle": {
         probatio.Required("amount", description="Amount drunk, in ml"): probatio.Coerce(
@@ -288,16 +294,21 @@ def _timed_tools(tracker: TimedTracker) -> list[Tool]:
 
 def _stool_tool() -> Tool:
     async def run(hass: HomeAssistant, entry: BabyConfigEntry, args: dict) -> Event:
-        return await async_set_stool(hass, entry, args["stool"])
+        if not args.get("stool") and not args.get("color"):
+            raise VoiceError("Give the stool type, the colour or both.")
+        return await async_set_stool_details(
+            hass, entry, stool=args.get("stool"), color=args.get("color")
+        )
 
     return BabyTool(
         "set_stool",
-        "Set the stool type of the baby's latest dirty diaper of the last 10 "
-        "minutes, after asking how the poop was.",
+        "Set the stool type, the colour or both on the baby's latest dirty "
+        "diaper of the last 10 minutes, after asking how the poop was.",
         {
-            probatio.Required(
+            probatio.Optional(
                 "stool", description="Consistency of the poop"
-            ): probatio.In(STOOLS)
+            ): probatio.In(STOOLS),
+            probatio.Optional("color", description="Colour of the poop, by name"): str,
         },
         run,
         with_time=False,
@@ -485,6 +496,11 @@ def _prompt(babies: list[BabyConfigEntry]) -> str:
         line = f"- {data.name}: trackers {trackers}"
         if meds:
             line += f"; medications {', '.join(meds)}"
+        if "diaper" in data.trackers and (
+            colors := stool_colors.active_for(data.baby_id)
+        ):
+            names = ", ".join(c[stool_colors.COLOR_NAME] for c in colors)
+            line += f"; stool colours {names}"
         for key in TIMED_TRACKERS:
             values = data.coordinator.data.get(key) if data.coordinator.data else None
             if values and (running := values.get(f"{key}_running")):
@@ -501,7 +517,8 @@ def _prompt(babies: list[BabyConfigEntry]) -> str:
         "for an entry with an end, say from when to when. "
         "To undo, delete the entry by the entry_id the tool returned.",
         "When a result has ask: stool, ask how the poop was (normal, soft, hard "
-        "or diarrhea) and set it with baby_calendar__set_stool.",
+        "or diarrhea, and its colour when the baby has stool colours) and set "
+        "what is answered with baby_calendar__set_stool.",
         "For questions about the babies (last feed, side, diapers today, sleep, "
         "medications), use baby_calendar__get_status, or "
         "baby_calendar__list_entries for a period; do not guess or read other "

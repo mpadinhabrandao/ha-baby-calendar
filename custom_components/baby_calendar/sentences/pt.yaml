@@ -6,14 +6,15 @@ intents:
   BabyCalendarLogDiaper:
     data:
       - sentences:
-          - "[<verb_diaper>] [uma |a ]fralda {diaper_content:content} [{stool}] [<of_baby>] [<ago>]"
-          - "<who> fez [um |uma ]{diaper_content:content} [{stool}] [<ago>]"
+          - "[<verb_diaper>] [uma |a ]fralda {diaper_content:content} [<stool_answer>] [<of_baby>] [<ago>]"
+          - "<who> fez [um |uma ]{diaper_content:content} [<stool_answer>] [<ago>]"
   BabyCalendarSetStool:
     data:
       - sentences:
-          - "[(era|foi|estava) ]{stool}"
-          - "[o ](cocó|coco) (era|foi|estava) {stool} [<of_baby>]"
-          - "(cocó|coco) {stool}"
+          - "[(era|foi|estava) ]<stool_answer>"
+          - "[o ](cocó|coco) (era|foi|estava) <stool_answer> [<of_baby>]"
+          - "(cocó|coco) <stool_answer>"
+          - "[(era|foi|estava) ][de ]cor {stool_color:color}"
   BabyCalendarLogBottle:
     data:
       - sentences:
@@ -257,6 +258,7 @@ lists:
       - in: "extrações"
         out: pumping
 expansion_rules:
+  stool_answer: "({stool} e {stool_color:color}|{stool_color:color} e {stool}|{stool} {stool_color:color}|{stool}|{stool_color:color})"
   verb_diaper: "(mudei|troquei|muda|troca|mudar|trocar|regista|registar)"
   who: "[o |a ][bebé|{baby}|ele|ela]"
   of_baby: "(ao|à|do|da|para o|para a|de) {baby}"

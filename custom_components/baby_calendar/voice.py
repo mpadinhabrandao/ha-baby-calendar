@@ -13,12 +13,13 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 
+from . import stool_colors
 from .const import DOMAIN
 from .models import BabyConfigEntry
 from .services import now_ts
 from .store import Event
 from .trackers import TRACKERS
-from .trackers.diaper import DIAPER, DIRTY_KINDS, STOOL
+from .trackers.diaper import COLOR, DIAPER, DIRTY_KINDS, STOOL
 
 TEXTS: Final[dict[str, dict[str, str]]] = {
     "en": {
@@ -34,6 +35,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "bad_number": "I could not understand the number {text}.",
         "tracker_off": "{name} is not enabled for {baby}.",
         "ask_stool": "How was the poop: normal, soft, hard or diarrhea?",
+        "ask_stool_and_color": "How was the poop? For example, soft and yellow?",
         "stool_set": "Stool {stool} recorded.",
     },
     "pt": {
@@ -49,6 +51,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "bad_number": "Não percebi o número {text}.",
         "tracker_off": "O registo de {name} não está ativo para {baby}.",
         "ask_stool": "Como era o cocó: normal, mole, duro ou com diarreia?",
+        "ask_stool_and_color": "Como era o cocó? Por exemplo, mole e amarelo?",
         "stool_set": "Cocó {stool} registado.",
     },
 }
@@ -215,8 +218,19 @@ async def async_error_message(
 
 def needs_stool(event: Event) -> bool:
     """Return whether a diaper change has poop but no stool type yet."""
-    return (
-        event.tracker == DIAPER.key
-        and event.kind in DIRTY_KINDS
-        and not event.data.get(STOOL)
-    )
+    return stool_question(event) is not None
+
+
+def stool_question(event: Event) -> str | None:
+    """Return the text key of what to ask after a diaper change, if anything.
+
+    Only a dirty diaper with neither a type nor a colour asks; the question
+    names the colour too when the baby has colours.
+    """
+    if event.tracker != DIAPER.key or event.kind not in DIRTY_KINDS:
+        return None
+    if event.data.get(STOOL) or event.data.get(COLOR):
+        return None
+    if stool_colors.active_for(event.baby_id):
+        return "ask_stool_and_color"
+    return "ask_stool"

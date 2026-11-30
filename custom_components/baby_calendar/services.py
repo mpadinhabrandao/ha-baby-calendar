@@ -32,7 +32,8 @@ from .models import BabyConfigEntry
 from .store import Event, TimerRunningError, UnknownEventError
 from .trackers import TIMED_TRACKERS, TRACKERS
 from .trackers.base import Tracker
-from .trackers.diaper import DIAPER, DIRTY_KINDS, STOOL, STOOL_WINDOW
+from .trackers.diaper import COLOR as DIAPER_COLOR
+from .trackers.diaper import CONTENT, DIAPER, DIRTY, DIRTY_KINDS, STOOL, STOOL_WINDOW
 from .trackers.medication import MEDICATION_TRACKER, current_name, medications
 from .trackers.timed import TimedTracker
 
@@ -169,7 +170,8 @@ async def async_log(
     data = entry.runtime_data
     if tracker.key not in data.trackers:
         raise _error("tracker_disabled", tracker=tracker.key, name=data.name)
-    tracker.check(fields)
+    fields = tracker.resolve(fields, data.baby_id)
+    tracker.check(fields, data.baby_id)
     start_ts = now_ts() if when is None else to_timestamp(when)
     columns = tracker.to_columns(fields)
     store = await async_get_store(hass)
@@ -237,6 +239,40 @@ async def async_set_stool(
     Only a dirty diaper recorded in the last 10 minutes takes a stool type
     this way; anything else is corrected with update_event.
     """
+    return await async_set_stool_details(hass, entry, stool=stool)
+
+
+async def async_set_stool_color(
+    hass: HomeAssistant, entry: BabyConfigEntry, color: str
+) -> Event:
+    """Set the stool colour of the baby's latest dirty diaper, by id or name.
+
+    The same rules as for the stool type apply.
+    """
+    return await async_set_stool_details(hass, entry, color=color)
+
+
+async def async_set_stool_details(
+    hass: HomeAssistant,
+    entry: BabyConfigEntry,
+    *,
+    stool: str | None = None,
+    color: str | None = None,
+) -> Event:
+    """Set the stool type, the colour or both on the latest dirty diaper."""
+    baby_id = entry.runtime_data.baby_id
+    fields: dict[str, Any] = {}
+    if stool:
+        fields[STOOL] = stool
+    if color:
+        fields = DIAPER.resolve({**fields, DIAPER_COLOR: color}, baby_id)
+        DIAPER.check({CONTENT: DIRTY, **fields}, baby_id)
+    return await _set_on_latest_dirty(hass, entry, fields)
+
+
+async def _set_on_latest_dirty(
+    hass: HomeAssistant, entry: BabyConfigEntry, values: dict[str, Any]
+) -> Event:
     data = entry.runtime_data
     store = await async_get_store(hass)
     latest = await async_run(hass, store.latest_recorded, data.baby_id, DIAPER.key)
@@ -252,7 +288,7 @@ async def async_set_stool(
         hass,
         store.update_event,
         latest.id,
-        {"data": {**latest.data, STOOL: stool}},
+        {"data": {**latest.data, **values}},
         now=now_ts(),
     )
     await data.coordinator.async_refresh()
@@ -272,9 +308,11 @@ async def async_update_fields(
 ) -> Event:
     """Correct an event with the same rules as when it was logged."""
     tracker = TRACKERS[event.tracker]
-    supplied = _validate_fields(tracker, tracker.update_fields, supplied)
+    supplied = tracker.resolve(
+        _validate_fields(tracker, tracker.update_fields, supplied), event.baby_id
+    )
     merged = tracker.normalise({**tracker.to_fields(event), **supplied}, set(supplied))
-    tracker.check(merged)
+    tracker.check(merged, event.baby_id)
     columns = tracker.to_columns({k: v for k, v in merged.items() if v is not None})
 
     changes: dict[str, Any] = {}

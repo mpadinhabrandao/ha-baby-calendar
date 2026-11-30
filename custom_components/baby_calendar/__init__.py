@@ -23,6 +23,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
+from . import stool_colors
 from .cards import async_register_cards
 from .const import (
     CONF_BABY_ID,
@@ -32,6 +33,7 @@ from .const import (
     MED_ID,
     MED_SCHEDULE,
     SERVICE_PURGE_HISTORY,
+    TRACKER_DIAPER,
 )
 from .coordinator import BabyCoordinator
 from .data import async_get_store, async_run
@@ -148,6 +150,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: BabyConfigEntry) -> bool
         await async_run(hass, store.trackers_with_events, baby_id),
     )
     _remove_stale_calendars(hass, entry, baby_id, groups)
+    baby_colors = stool_colors.colors(dict(entry.options), hass.config.language)
+    stool_colors.register(baby_id, baby_colors)
+    _remove_stale_color_buttons(
+        hass,
+        entry,
+        baby_id,
+        {
+            color[stool_colors.COLOR_ID]
+            for color in baby_colors
+            if TRACKER_DIAPER in trackers and color.get(stool_colors.COLOR_ACTIVE, True)
+        },
+    )
 
     active_meds = medications(dict(entry.options), active=True)
     coordinator = BabyCoordinator(hass, entry, store, baby_id, trackers, active_meds)
@@ -171,7 +185,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: BabyConfigEntry) -> bool
 
 async def async_unload_entry(hass: HomeAssistant, entry: BabyConfigEntry) -> bool:
     """Unload one baby. Its events stay in the store."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        stool_colors.forget(entry.data[CONF_BABY_ID])
+    return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -211,6 +228,18 @@ def _remove_disabled_tracker_entities(
             continue
         needed = trackers_of_key(registry_entry.unique_id.removeprefix(prefix))
         if needed is not None and not needed & trackers:
+            registry.async_remove(registry_entry.entity_id)
+
+
+def _remove_stale_color_buttons(
+    hass: HomeAssistant, entry: ConfigEntry, baby_id: str, keep: set[str]
+) -> None:
+    """Drop the buttons of removed colours, or all of them without diapers."""
+    registry = er.async_get(hass)
+    prefix = f"{baby_id}_{stool_colors.STOOL_COLOR_KEY_PREFIX}"
+    for registry_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
+        unique_id = registry_entry.unique_id
+        if unique_id.startswith(prefix) and unique_id.removeprefix(prefix) not in keep:
             registry.async_remove(registry_entry.entity_id)
 
 

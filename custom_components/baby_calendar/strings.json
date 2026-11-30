@@ -42,7 +42,8 @@
         "title": "Edit baby",
         "menu_options": {
           "details": "Name, birth date and trackers",
-          "medications": "Medications"
+          "medications": "Medications",
+          "stool_colors": "Stool colours"
         }
       },
       "details": {
@@ -83,6 +84,28 @@
           "times": "For fixed times: times of day separated by commas, such as 09:00, 21:00.",
           "interval": "For an interval: hours and minutes after the last dose."
         }
+      },
+      "stool_colors": {
+        "title": "Stool colours",
+        "description": "Removing a colour keeps it on earlier diapers.",
+        "menu_options": {
+          "add_stool_color": "Add a colour",
+          "pick_stool_color": "Change a colour"
+        }
+      },
+      "pick_stool_color": {
+        "title": "Change a colour",
+        "data": {
+          "id": "Colour",
+          "action": "Action"
+        }
+      },
+      "stool_color": {
+        "title": "Stool colour",
+        "data": {
+          "name": "Name",
+          "swatch": "Swatch"
+        }
       }
     },
     "error": {
@@ -91,7 +114,8 @@
       "medication_in_use": "This baby already has a medication with this name.",
       "times_required": "Enter at least one time.",
       "time_invalid": "Enter times as HH:MM, separated by commas.",
-      "interval_invalid": "Enter a time between doses of more than 0."
+      "interval_invalid": "Enter a time between doses of more than 0.",
+      "color_in_use": "This baby already has a colour with this name."
     }
   },
   "selector": {
@@ -156,6 +180,12 @@
         "right": "Right",
         "both": "Both"
       }
+    },
+    "stool_color_action": {
+      "options": {
+        "edit": "Edit",
+        "remove": "Remove"
+      }
     }
   },
   "services": {
@@ -182,6 +212,10 @@
         "time": {
           "name": "Time",
           "description": "When it happened. Now if left empty."
+        },
+        "color": {
+          "name": "Stool colour",
+          "description": "One of the baby's stool colours, by name. Only for a dirty diaper."
         }
       }
     },
@@ -600,12 +634,26 @@
     },
     "pumping_amount_zero": {
       "message": "Set the pumping amount before logging the session."
+    },
+    "color_on_wet": {
+      "message": "A wet diaper has no stool colour."
+    },
+    "unknown_stool_color": {
+      "message": "The colour {color} is not in this baby's stool colours: {colors}."
     }
   },
   "entity": {
     "binary_sensor": {
       "stool_prompt": {
-        "name": "Stool type pending"
+        "name": "Stool type pending",
+        "state_attributes": {
+          "needs_type": {
+            "name": "Type missing"
+          },
+          "needs_color": {
+            "name": "Colour missing"
+          }
+        }
       },
       "medication_due": {
         "name": "{medication} due",
@@ -698,6 +746,9 @@
       },
       "pumping_log": {
         "name": "Log pumping"
+      },
+      "stool_color": {
+        "name": "Stool {color}"
       }
     },
     "calendar": {

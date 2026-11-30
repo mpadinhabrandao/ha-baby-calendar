@@ -23,8 +23,16 @@ from .services import (
     async_log_duration,
     async_log_from_dashboard,
     async_set_stool,
+    async_set_stool_color,
     async_undo,
 )
+from .stool_colors import (
+    COLOR_ID,
+    COLOR_NAME,
+    COLOR_SWATCH,
+    STOOL_COLOR_KEY_PREFIX,
+)
+from .stool_colors import active as active_colors
 from .trackers import TIMED_TRACKERS, bottle
 from .trackers.diaper import BOTH, CONTENT, DIAPER, DIRTY, STOOLS, WET
 from .trackers.measurement import MEASUREMENTS, VALUE, MeasurementTracker
@@ -45,6 +53,10 @@ async def async_setup_entry(
     if TRACKER_DIAPER in trackers:
         entities += [DiaperButton(entry, content) for content in (WET, DIRTY, BOTH)]
         entities += [StoolButton(entry, stool) for stool in STOOLS]
+        entities += [
+            StoolColorButton(entry, color)
+            for color in active_colors(dict(entry.options), hass.config.language)
+        ]
     if TRACKER_BOTTLE in trackers:
         entities.append(BottleButton(entry))
     if TRACKER_PUMPING in trackers:
@@ -116,6 +128,29 @@ class StoolButton(BabyEntity, ButtonEntity):
     @override
     async def async_press(self) -> None:
         await async_set_stool(self.hass, self.entry, self._stool)
+
+
+class StoolColorButton(BabyEntity, ButtonEntity):
+    """Set the stool colour of the dirty diaper just logged."""
+
+    _attr_icon = "mdi:palette"
+
+    def __init__(self, entry: BabyConfigEntry, color: dict[str, Any]) -> None:
+        """Create the button for one of the baby's colours."""
+        super().__init__(entry, f"{STOOL_COLOR_KEY_PREFIX}{color[COLOR_ID]}")
+        # The key above is the unique id's suffix; all colours share a name.
+        self._attr_translation_key = "stool_color"
+        self._attr_translation_placeholders = {"color": color[COLOR_NAME]}
+        self._color = color[COLOR_ID]
+        # Lets a dashboard select the colour buttons in any language.
+        self._attr_extra_state_attributes = {
+            "stool_color": color[COLOR_ID],
+            "swatch": color[COLOR_SWATCH],
+        }
+
+    @override
+    async def async_press(self) -> None:
+        await async_set_stool_color(self.hass, self.entry, self._color)
 
 
 class BottleButton(BabyEntity, ButtonEntity):

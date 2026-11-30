@@ -60,7 +60,7 @@ class MeasurementTracker(Tracker):
         """Return the reading."""
         return {VALUE: event.amount}
 
-    def check(self, fields: dict[str, Any]) -> None:
+    def check(self, fields: dict[str, Any], baby_id: str | None = None) -> None:
         """Refuse a reading outside the plausible range."""
         m = self.measurement
         value = fields.get(VALUE)
