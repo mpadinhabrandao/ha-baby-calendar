@@ -627,6 +627,10 @@ agent repeats what it recorded, so a misheard amount is easy to catch and
 undo. It also knows which timers are running, so "parei", "acabou" or
 "acordou" stop them, and it says from when to when a timed entry ran.
 
+The agent can also answer free questions ("quantas vezes mamou nas últimas 6
+horas?", "o que comeu ontem?"): it gets a tool for the baby's current status
+and one that lists a period's entries.
+
 ### Without an LLM: the built-in agent
 
 Home Assistant's own agent, which needs no cloud service, understands fixed
@@ -648,6 +652,18 @@ and only the rest goes to the LLM.
 | "Tem 37,2 graus" | "Has 37.2 degrees" | Temperature |
 | "Dei a vitamina D" | "Gave the vitamin D" | Medication dose |
 | "Desfaz o último registo" | "Undo the last entry" | Deletes the last voice entry of the last 10 minutes |
+
+It also answers questions:
+
+| Português | English | Answer |
+|---|---|---|
+| "Qual foi o último lado?" | "Which side was last?" | Side, time and how long ago |
+| "Quando foi a última fralda / mamada?", "o último biberão / sono?" | "When was the last diaper / feed / bottle / sleep?" | The entry, its time and how long ago |
+| "Há quanto tempo mamou / bebeu / mudei a fralda / acordou?" | "How long ago did she feed / drink / wake up?" | How long ago |
+| "Há quanto tempo está a mamar / a dormir?" | "How long has the baby been sleeping?" | How long the timer has run |
+| "Quantas fraldas hoje?", "quanto bebeu hoje?", "quanto dormiu hoje?" | "How many diapers today?", "how much did she drink today?" | Today's count, ml or time |
+| "Quanto pesa?", "qual foi a última temperatura?" | "How much does the baby weigh?" | The latest measurement |
+| "Já deu a vitamina D?", "quando é a próxima vitamina D?" | "Did we give the vitamin D?" | Today's dose and the next one |
 
 Add the baby's name when there are several ("o Bruno adormeceu"), and "há 10
 minutos" / "10 minutes ago" for something that already happened. The agent

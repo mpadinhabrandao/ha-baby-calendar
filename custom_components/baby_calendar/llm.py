@@ -5,7 +5,7 @@ and stop timers, record doses and undo, through the same code as the actions.
 """
 
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Final, override
 
 import probatio
@@ -23,7 +23,9 @@ from homeassistant.helpers.llm import (
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, MED_DOSE, MED_NAME
+from .data import async_get_store, async_run
 from .models import BabyConfigEntry
+from .queries import entry_info, status
 from .services import (
     async_delete,
     async_log,
@@ -33,6 +35,7 @@ from .services import (
     async_stop_timer,
     event_and_entry,
     find_medication,
+    now_ts,
 )
 from .store import Event
 from .trackers import TIMED_TRACKERS, TRACKERS
@@ -300,6 +303,113 @@ def _medication_tool() -> Tool:
     )
 
 
+_READS = ToolAnnotations(
+    read_only=True, destructive=False, idempotent=True, open_world=False
+)
+MAX_PERIOD_DAYS: Final = 31
+MAX_ENTRIES: Final = 200
+
+
+class StatusTool(Tool):
+    """A baby's current status: last entries, today, timers, medications."""
+
+    name = f"{PREFIX}get_status"
+    description = (
+        "Get a baby's current status: for each tracker the last entry (time, "
+        "minutes ago, side or amount, duration), today's count and totals, "
+        "running timers, latest measurements, and each medication's last and "
+        "next dose and whether a dose is due. Use it to answer questions about "
+        "the baby."
+    )
+    parameters = probatio.Schema({_BABY: str})
+    integration = DOMAIN
+    annotations = _READS
+
+    @override
+    async def async_call(
+        self, hass: HomeAssistant, tool_input: ToolInput, llm_context: LLMContext
+    ) -> ToolResult:
+        """Return the status of the named or only baby."""
+        try:
+            args = self.parameters(tool_input.tool_args)
+            entry = resolve_baby(hass, args.get("baby"))
+        except (VoiceError, probatio.Invalid) as err:
+            return ToolResult(data={"error": str(err)}, error=True)
+        return ToolResult(data=status(hass, entry))
+
+
+def _local_time(value: str, name: str) -> datetime:
+    moment = dt_util.parse_datetime(value)
+    if moment is None:
+        raise VoiceError(f"Cannot read {name} {value!r}; use 'YYYY-MM-DD HH:MM'.")
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=dt_util.get_default_time_zone())
+    return moment
+
+
+class ListEntriesTool(Tool):
+    """A baby's entries of a period, optionally of one tracker."""
+
+    name = f"{PREFIX}list_entries"
+    description = (
+        "List a baby's entries between two local times, oldest first, "
+        "optionally of one tracker. Use it for questions about a period, such "
+        f"as yesterday or the last hours. At most {MAX_PERIOD_DAYS} days."
+    )
+    parameters = probatio.Schema(
+        {
+            _BABY: str,
+            probatio.Required(
+                "start", description="Local start, 'YYYY-MM-DD HH:MM'"
+            ): str,
+            probatio.Required("end", description="Local end, 'YYYY-MM-DD HH:MM'"): str,
+            probatio.Optional("tracker", description="Only this tracker"): probatio.In(
+                list(TRACKERS)
+            ),
+        }
+    )
+    integration = DOMAIN
+    annotations = _READS
+
+    @override
+    async def async_call(
+        self, hass: HomeAssistant, tool_input: ToolInput, llm_context: LLMContext
+    ) -> ToolResult:
+        """List the entries of the period."""
+        try:
+            args = self.parameters(tool_input.tool_args)
+            entry = resolve_baby(hass, args.get("baby"))
+            start = _local_time(args["start"], "start")
+            end = _local_time(args["end"], "end")
+            if end <= start:
+                raise VoiceError("The end must be after the start.")
+            if end - start > timedelta(days=MAX_PERIOD_DAYS):
+                raise VoiceError(f"The period can be at most {MAX_PERIOD_DAYS} days.")
+        except (VoiceError, probatio.Invalid) as err:
+            return ToolResult(data={"error": str(err)}, error=True)
+        store = await async_get_store(hass)
+        events = await async_run(
+            hass,
+            store.list_events,
+            entry.runtime_data.baby_id,
+            int(start.timestamp()),
+            int(end.timestamp()),
+            args.get("tracker"),
+            tuple(TIMED_TRACKERS),
+        )
+        now = now_ts()
+        data: dict[str, Any] = {
+            "baby": entry.runtime_data.name,
+            "entries": [
+                {"tracker": event.tracker, **entry_info(hass, event, now)}
+                for event in events[:MAX_ENTRIES]
+            ],
+        }
+        if len(events) > MAX_ENTRIES:
+            data["truncated"] = True
+        return ToolResult(data=data)
+
+
 class DeleteEntryTool(BabyTool):
     """Undo an entry another tool recorded."""
 
@@ -367,6 +477,10 @@ def _prompt(babies: list[BabyConfigEntry]) -> str:
         "After recording, confirm in one short sentence what was recorded and when; "
         "for an entry with an end, say from when to when. "
         "To undo, delete the entry by the entry_id the tool returned.",
+        "For questions about the babies (last feed, side, diapers today, sleep, "
+        "medications), use baby_calendar__get_status, or "
+        "baby_calendar__list_entries for a period; do not guess or read other "
+        "entities. Answer in one or two short sentences.",
     ]
     return "\n".join(lines)
 
@@ -393,4 +507,5 @@ def async_get_tools(
     if any(medications(entry.options, active=True) for entry in babies):
         tools.append(_medication_tool())
     tools.append(DeleteEntryTool())
+    tools += [StatusTool(), ListEntriesTool()]
     return LLMTools(tools=tools, prompt=_prompt(babies))
