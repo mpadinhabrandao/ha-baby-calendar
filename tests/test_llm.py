@@ -210,6 +210,7 @@ async def test_diapers_only(hass: HomeAssistant) -> None:
         "delete_entry",
         "get_status",
         "list_entries",
+        "set_stool",
     }
 
 
@@ -235,6 +236,7 @@ async def test_every_tracker(hass: HomeAssistant) -> None:
         "delete_entry",
         "get_status",
         "list_entries",
+        "set_stool",
     }
 
 
@@ -439,3 +441,18 @@ async def test_status_measurement_and_running(hass: HomeAssistant) -> None:
     assert trackers["weight"]["value"] == 4200
     assert trackers["sleep"]["running_minutes"] == 20
     assert trackers["bottle"]["today_ml"] == 90
+
+
+async def test_llm_asks_stool(hass: HomeAssistant) -> None:
+    """A dirty diaper without a type asks for it; set_stool sets it."""
+    await add_baby(hass)
+    logged = await call(hass, "log_diaper", content="dirty")
+    assert logged.data["ask"] == "stool"
+
+    result = await call(hass, "set_stool", stool="soft")
+
+    assert not result.error, result.data
+    event = (await async_get_store(hass)).get_event(logged.data["entry_id"])
+    assert event.data["stool"] == "soft"
+    assert "ask" not in (await call(hass, "log_diaper", content="wet")).data
+    assert "ask: stool" in (await api(hass)).api_prompt

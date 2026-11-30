@@ -18,6 +18,7 @@ from .models import BabyConfigEntry
 from .services import now_ts
 from .store import Event
 from .trackers import TRACKERS
+from .trackers.diaper import DIAPER, DIRTY_KINDS, STOOL
 
 TEXTS: Final[dict[str, dict[str, str]]] = {
     "en": {
@@ -32,6 +33,8 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_undo": "There is nothing recent to undo.",
         "bad_number": "I could not understand the number {text}.",
         "tracker_off": "{name} is not enabled for {baby}.",
+        "ask_stool": "How was the poop: normal, soft, hard or diarrhea?",
+        "stool_set": "Stool {stool} recorded.",
     },
     "pt": {
         "unknown_baby": "Não há nenhum bebé chamado {name}. Os bebés são: {names}.",
@@ -45,6 +48,8 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "nothing_to_undo": "Não há nenhum registo recente para desfazer.",
         "bad_number": "Não percebi o número {text}.",
         "tracker_off": "O registo de {name} não está ativo para {baby}.",
+        "ask_stool": "Como era o cocó: normal, mole, duro ou com diarreia?",
+        "stool_set": "Cocó {stool} registado.",
     },
 }
 
@@ -206,3 +211,12 @@ async def async_error_message(
         return message.format(**placeholders)
     except KeyError:
         return error_message(err)
+
+
+def needs_stool(event: Event) -> bool:
+    """Return whether a diaper change has poop but no stool type yet."""
+    return (
+        event.tracker == DIAPER.key
+        and event.kind in DIRTY_KINDS
+        and not event.data.get(STOOL)
+    )

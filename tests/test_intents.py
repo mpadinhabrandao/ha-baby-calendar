@@ -453,3 +453,113 @@ async def test_questions_leave_built_ins(hass: HomeAssistant, sentence: str) -> 
     )
     intent = result.response.intent
     assert intent is None or not intent.intent_type.startswith("BabyCalendar")
+
+
+# ----------------------------------------------------------------- stool
+
+
+async def converse(
+    hass: HomeAssistant,
+    sentence: str,
+    conversation_id: str | None = None,
+    language: str = "pt",
+):
+    """Say a sentence in a conversation and return the result."""
+    return await conversation.async_converse(
+        hass, sentence, conversation_id, Context(), language=language
+    )
+
+
+@pytest.mark.usefixtures("agent")
+async def test_stool_asked_and_answered(hass: HomeAssistant) -> None:
+    """Fez um coco asks the type, and mole sets it."""
+    hass.config.language = "pt"
+    entry = await baby(hass, "Duarte")
+
+    first = await converse(hass, "o Duarte fez um coco")
+    assert first.response.speech["plain"]["speech"].endswith(
+        "Como era o cocó: normal, mole, duro ou com diarreia?"
+    )
+    second = await converse(hass, "mole", first.conversation_id)
+
+    assert second.response.speech["plain"]["speech"] == "Cocó mole registado."
+    [event] = await events(hass, entry)
+    assert (event.kind, event.data.get("stool")) == ("dirty", "soft")
+
+
+@pytest.mark.usefixtures("agent")
+async def test_stool_said_at_once(hass: HomeAssistant) -> None:
+    """Fez um cocó mole records the type and does not ask."""
+    entry = await baby(hass)
+    result = await converse(hass, "fez um cocó mole")
+    assert not result.response.speech["plain"]["speech"].endswith("?")
+    [event] = await events(hass, entry)
+    assert event.data.get("stool") == "soft"
+
+
+@pytest.mark.usefixtures("agent")
+async def test_wet_does_not_ask(hass: HomeAssistant) -> None:
+    """A wet diaper does not ask about the stool."""
+    await baby(hass)
+    result = await converse(hass, "mudei uma fralda molhada")
+    assert not result.response.speech["plain"]["speech"].endswith("?")
+
+
+@pytest.mark.usefixtures("agent")
+async def test_stool_too_late(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """A stool type 20 minutes later is refused with the reason."""
+    hass.config.language = "pt"
+    entry = await baby(hass)
+    await say(hass, "fez cocó")
+    freezer.tick(timedelta(minutes=20))
+
+    reply = await say(hass, "mole")
+
+    [event] = await events(hass, entry)
+    assert not event.data.get("stool")
+    assert reply
+    assert reply != "Cocó mole registado."
+
+
+@pytest.mark.usefixtures("agent")
+@pytest.mark.parametrize(
+    "sentence", ["o Duarte fez um coco", "fez xixi e cocó", "fez um cocó", "fez coco"]
+)
+async def test_poop_phrasings(hass: HomeAssistant, sentence: str) -> None:
+    """Dirty diapers said with an article or without accents."""
+    entry = await baby(hass, "Duarte")
+    await say(hass, sentence)
+    [event] = await events(hass, entry)
+    assert event.kind in ("dirty", "both")
+
+
+@pytest.mark.usefixtures("agent")
+@pytest.mark.parametrize(
+    ("sentence", "kind"),
+    [("the baby pooped", "dirty"), ("Alice did a poop", "dirty"), ("she peed", "wet")],
+)
+async def test_english_diaper_phrasings(
+    hass: HomeAssistant, sentence: str, kind: str
+) -> None:
+    """English diaper phrasings, and runny as an answer."""
+    entry = await baby(hass)
+    first = await converse(hass, sentence, language="en")
+    [event] = await events(hass, entry)
+    assert event.kind == kind
+    if kind == "dirty":
+        assert first.response.speech["plain"]["speech"].endswith("?")
+        await converse(hass, "it was runny", first.conversation_id, "en")
+        [event] = await events(hass, entry)
+        assert event.data.get("stool") == "soft"
+
+
+@pytest.mark.usefixtures("agent")
+@pytest.mark.parametrize("sentence", ["normal", "mole"])
+async def test_stool_word_without_diaper(hass: HomeAssistant, sentence: str) -> None:
+    """A stool word with no recent dirty diaper records nothing."""
+    entry = await baby(hass)
+    reply = await say(hass, sentence)
+    assert reply
+    assert await events(hass, entry) == []

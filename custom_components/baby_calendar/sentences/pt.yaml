@@ -7,7 +7,13 @@ intents:
     data:
       - sentences:
           - "[<verb_diaper>] [uma |a ]fralda {diaper_content:content} [{stool}] [<of_baby>] [<ago>]"
-          - "<who> fez {diaper_content:content} [<ago>]"
+          - "<who> fez [um |uma ]{diaper_content:content} [{stool}] [<ago>]"
+  BabyCalendarSetStool:
+    data:
+      - sentences:
+          - "[(era|foi|estava) ]{stool}"
+          - "[o ](cocó|coco) (era|foi|estava) {stool} [<of_baby>]"
+          - "(cocó|coco) {stool}"
   BabyCalendarLogBottle:
     data:
       - sentences:
@@ -150,15 +156,15 @@ lists:
     values:
       - in: "(molhada|com xixi|de xixi|xixi)"
         out: wet
-      - in: "(suja|com cocó|de cocó|cocó)"
+      - in: "(suja|com cocó|de cocó|cocó|com coco|de coco|coco)"
         out: dirty
-      - in: "(mista|com xixi e cocó|de xixi e cocó|xixi e cocó|com tudo)"
+      - in: "(mista|com xixi e cocó|de xixi e cocó|xixi e cocó|com xixi e coco|xixi e coco|com tudo)"
         out: both
   stool:
     values:
       - in: "normal"
         out: normal
-      - in: "(mole|líquido)"
+      - in: "(mole|líquido|liquido|mole e líquido)"
         out: soft
       - in: "(dura|duro|rijo)"
         out: hard

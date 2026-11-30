@@ -26,6 +26,7 @@ from .services import (
     async_delete,
     async_log,
     async_log_dose,
+    async_set_stool,
     async_start_timer,
     async_stop_timer,
     entry_for_baby,
@@ -40,6 +41,7 @@ from .voice import (
     VoiceError,
     async_error_message,
     describe,
+    needs_stool,
     recorded_text,
     resolve_baby,
     spoken,
@@ -134,8 +136,64 @@ class BabyIntentHandler(intent.IntentHandler):
             response.async_set_speech(await async_error_message(hass, err, language))
             return response
         remember(hass, entry, event)
-        response.async_set_speech(recorded_text(language, describe(hass, entry, event)))
+        reply = recorded_text(language, describe(hass, entry, event))
+        if needs_stool(event):
+            # A reply that ends with "?" keeps the conversation open.
+            reply = f"{reply} {text(language, 'ask_stool')}"
+        response.async_set_speech(reply)
         return response
+
+
+class SetStoolIntentHandler(intent.IntentHandler):
+    """Set the stool type on the latest dirty diaper, as the buttons do."""
+
+    intent_type = intent_type("SetStool")
+
+    @override
+    async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
+        """Set the type and confirm it."""
+        hass, language = intent_obj.hass, intent_obj.language
+        response = intent_obj.create_response()
+        stool = _slot(intent_obj, "stool")
+        try:
+            entry = _stool_baby(hass, intent_obj)
+            await async_set_stool(hass, entry, stool)
+        except VoiceError as err:
+            response.async_set_speech(str(err))
+            return response
+        except HomeAssistantError as err:
+            response.async_set_speech(await async_error_message(hass, err, language))
+            return response
+        response.async_set_speech(
+            text(
+                language, "stool_set", stool=STOOL_WORDS[queries.base(language)][stool]
+            )
+        )
+        return response
+
+
+def _stool_baby(hass: HomeAssistant, intent_obj: intent.Intent) -> BabyConfigEntry:
+    """Return the named or only baby, else the baby of the last voice entry."""
+    try:
+        return _baby(hass, intent_obj)
+    except VoiceError:
+        last = hass.data.get(DATA_LAST, {})
+        if last:
+            baby_id = max(last, key=lambda key: last[key].recorded_at)
+            if (entry := entry_for_baby(hass, baby_id)) is not None:
+                return entry
+        raise
+
+
+STOOL_WORDS: Final[dict[str, dict[str, str]]] = {
+    "en": {"normal": "normal", "soft": "soft", "hard": "hard", "diarrhea": "diarrhea"},
+    "pt": {
+        "normal": "normal",
+        "soft": "mole",
+        "hard": "duro",
+        "diarrhea": "com diarreia",
+    },
+}
 
 
 @callback
@@ -343,6 +401,7 @@ def handlers() -> list[intent.IntentHandler]:
             result.append(BabyIntentHandler(f"Log{name}", _log(key)))
     result.append(BabyIntentHandler("LogMedication", _dose))
     result.append(UndoIntentHandler())
+    result.append(SetStoolIntentHandler())
     result += [
         QuestionIntentHandler(name, answer) for name, answer in QUESTIONS.items()
     ]

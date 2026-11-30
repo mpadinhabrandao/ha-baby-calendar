@@ -15,7 +15,7 @@ By voice, the stool type is lost.
   - "fez xixi e cocó";
   - "fez um cocó mole", "fralda com cocó líquido";
   - in English, "pooped", "did a poop", "had a dirty diaper".
-- **The built-in agent asks for the stool type.** When a dirty or mixed diaper is recorded without one, the reply ends with a question: "Registei fralda com cocó para Duarte às 12:30. Como era o cocó: normal, mole, duro ou com diarreia?". Home Assistant keeps the conversation open after a reply that ends in "?", so a voice assistant listens again without the wake word.
+- **The built-in agent asks for the stool type.** When a dirty or mixed diaper is recorded without one, the reply ends with a question: "Registei fralda com cocó para Duarte às 12:30. Como era o cocó: normal, mole, duro ou com diarreia?". Where Home Assistant keeps a conversation open after a reply that ends in "?", a voice assistant listens again without the wake word. Otherwise the answer is said as a new request. In either case the answer counts if it comes within 10 minutes.
 - **The answer sets the type.** A stool answer on its own ("mole", "era normal", "com diarreia", "soft", "it was runny") sets it on the baby's latest dirty diaper of the last 10 minutes, through the same code as the stool buttons. The reply confirms it: "Cocó mole registado.". Without such a diaper, the reply explains why, as the buttons' error does.
 - **LLM agents** get a tool, `baby_calendar__set_stool(baby?, stool)`, through the same code. The diaper tool's result for a dirty diaper without a type carries `"ask": "stool"`. The prompt says to ask how the stool was and to set it with that tool.
 - README: the new sentences and the question.

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Stool type by voice
-When a dirty or mixed diaper is recorded by voice without a stool type, the built-in agent's reply SHALL end with a question asking how the stool was, keeping the conversation open. A sentence that gives the stool type with the diaper SHALL record it and SHALL NOT ask.
+When a dirty or mixed diaper is recorded by voice without a stool type, the built-in agent's reply SHALL end with a question asking how the stool was. Where Home Assistant keeps a conversation open after a question, the answer can follow without the wake word; otherwise it is a new sentence. A sentence that gives the stool type with the diaper SHALL record it and SHALL NOT ask.
 
 #### Scenario: Asked and answered
 - **WHEN** the agent hears "o Duarte fez um coco" and then "mole"
