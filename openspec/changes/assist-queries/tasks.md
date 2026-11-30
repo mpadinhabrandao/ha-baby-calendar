@@ -2,15 +2,15 @@
 
 ## 1. Status and entries
 
-- [ ] 1.1 Add `voice.status(hass, entry)` from the coordinator's data and the medication schedule, and spoken duration and time texts in `en` and `pt`; unit tests of the status for every tracker kind and a medication
-- [ ] 1.2 Add `baby_calendar__get_status` and `baby_calendar__list_entries` to `llm.py`, with the 31-day and 200-entry limits, and the prompt hint; tests for the Last side, Today's diapers, Yesterday's bottles and Period too long scenarios
+- [x] 1.1 Add `voice.status(hass, entry)` from the coordinator's data and the medication schedule, and spoken duration and time texts in `en` and `pt`; unit tests of the status for every tracker kind and a medication
+- [x] 1.2 Add `baby_calendar__get_status` and `baby_calendar__list_entries` to `llm.py`, with the 31-day and 200-entry limits, and the prompt hint; tests for the Last side, Today's diapers, Yesterday's bottles and Period too long scenarios
 
 ## 2. Built-in questions
 
-- [ ] 2.1 Add the question intents to `intents.py` and their sentences to `sentences/pt.yaml` and `en.yaml`, with tracker word lists
-- [ ] 2.2 Tests for every Questions scenario, an English question per intent, and that "qual é a temperatura da sala" and "que horas são" are not ours; run the full `pytest` and `ruff check`
-- [ ] 2.3 README: the questions in both languages, and that the LLM tools answer free questions
-- [ ] 2.4 Run `openspec validate assist-queries --strict`
+- [x] 2.1 Add the question intents to `intents.py` and their sentences to `sentences/pt.yaml` and `en.yaml`, with tracker word lists
+- [x] 2.2 Tests for every Questions scenario, an English question per intent, and that "qual é a temperatura da sala" and "que horas são" are not ours; run the full `pytest` and `ruff check`
+- [x] 2.3 README: the questions in both languages, and that the LLM tools answer free questions
+- [x] 2.4 Run `openspec validate assist-queries --strict`
 
 ## 3. Real instance
 

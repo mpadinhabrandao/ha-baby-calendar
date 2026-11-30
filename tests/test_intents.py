@@ -330,3 +330,126 @@ async def test_timer_phrasings_leave_built_ins(
     intent = result.response.intent
     assert intent is None or not intent.intent_type.startswith("BabyCalendar")
     assert await events(hass, entry) == []
+
+
+# ------------------------------------------------------------- questions
+
+
+def at(hour: int, minute: int = 0, days: int = 0):
+    """Return today's local time, as UTC, for the freezer."""
+    local = dt_util.now().replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return dt_util.as_utc(local + timedelta(days=days))
+
+
+@pytest.mark.usefixtures("agent")
+async def test_last_side(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Qual foi o último lado."""
+    freezer.move_to(at(21, 30))
+    await baby(hass)
+    await say(hass, "comecei a dar de mamar na direita")
+    freezer.move_to(at(21, 45))
+    await say(hass, "parei de dar de mamar")
+    freezer.move_to(at(23, 40))
+
+    reply = await say(hass, "qual foi o último lado?")
+
+    assert reply == "A última mamada foi à direita, às 21:30, há 2 horas e 10 minutos."
+
+
+@pytest.mark.usefixtures("agent")
+async def test_diapers_today(hass: HomeAssistant) -> None:
+    """Quantas fraldas hoje."""
+    await baby(hass)
+    for _ in range(5):
+        await say(hass, "mudei uma fralda molhada")
+    assert await say(hass, "quantas fraldas hoje?") == "5 fraldas hoje."
+    assert await say(hass, "how many diapers today", "en") == "5 diapers today."
+
+
+@pytest.mark.usefixtures("agent")
+async def test_sleeping_for(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Há quanto tempo está a dormir."""
+    freezer.move_to(at(14, 0))
+    await baby(hass)
+    await say(hass, "adormeceu")
+    freezer.move_to(at(14, 40))
+
+    reply = await say(hass, "há quanto tempo está a dormir?")
+
+    assert reply == "A dormir há 40 minutos, desde as 14:00."
+
+
+@pytest.mark.usefixtures("agent")
+async def test_medication_given(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Já deu a vitamina D, and the next dose."""
+    freezer.move_to(at(9, 35))
+    entry = await baby(hass)
+    await add_medication(
+        hass, entry, name="Vitamina D", schedule_type="times", times="09:30"
+    )
+    await sentences_ready(hass)
+    await say(hass, "dei a vitamina D")
+
+    reply = await say(hass, "já deu a vitamina D?")
+
+    assert reply == "Sim, Vitamina D foi dado às 09:35. A próxima é amanhã às 09:30."
+
+
+@pytest.mark.usefixtures("agent")
+async def test_no_entries_yet(hass: HomeAssistant) -> None:
+    """Quando foi o último sono, without any."""
+    await baby(hass)
+    assert await say(hass, "quando foi o último sono?") == (
+        "Ainda não há registos de sono."
+    )
+
+
+@pytest.mark.usefixtures("agent")
+async def test_question_tracker_off(hass: HomeAssistant) -> None:
+    """A question about a tracker the baby does not have."""
+    await baby(hass, trackers=["diaper"])
+    assert await say(hass, "quantas mamadas hoje?") == (
+        "O registo de mama não está ativo para Alice."
+    )
+
+
+@pytest.mark.usefixtures("agent")
+@pytest.mark.parametrize(
+    ("sentence", "language", "start"),
+    [
+        ("quando foi a última fralda", "pt", "Fralda com xixi, às "),
+        ("há quanto tempo mudei a fralda", "pt", "Há "),
+        ("quanto bebeu hoje", "pt", "0 ml hoje, em 0 biberões."),
+        ("quanto pesa", "pt", "Ainda não há registos de peso."),
+        ("when was the last diaper", "en", "Wet diaper, at "),
+        ("how long ago was the last diaper change", "en", "less than a minute ago"),
+        ("which side was last", "en", "There are no breastfeeding entries yet."),
+        ("how long has the baby been sleeping", "en", "There is no sleep running."),
+        ("how much did she drink today", "en", "0 ml today, in 0 bottles."),
+        ("what was the last temperature", "en", "There are no temperature entries"),
+    ],
+)
+async def test_questions(
+    hass: HomeAssistant, sentence: str, language: str, start: str
+) -> None:
+    """A question per intent in both languages."""
+    hass.config.language = language
+    await baby(hass)
+    await say(hass, "mudei uma fralda molhada")
+    assert (await say(hass, sentence, language)).startswith(start)
+
+
+@pytest.mark.usefixtures("agent")
+@pytest.mark.parametrize("sentence", ["qual é a temperatura da sala", "que horas são"])
+async def test_questions_leave_built_ins(hass: HomeAssistant, sentence: str) -> None:
+    """Built-in questions are not answered by Baby Calendar."""
+    await baby(hass)
+    result = await conversation.async_converse(
+        hass, sentence, None, Context(), language="pt"
+    )
+    intent = result.response.intent
+    assert intent is None or not intent.intent_type.startswith("BabyCalendar")

@@ -69,6 +69,78 @@ intents:
     data:
       - sentences:
           - "(undo|delete|remove) [the ]last (entry|record) [<of_baby>]"
+  BabyCalendarLast:
+    data:
+      - sentences:
+          - "(when|what time) was the last {last_noun:tracker} [<of_baby>]"
+  BabyCalendarLastSide:
+    data:
+      - sentences:
+          - "(which|what) side was [the ]last [<of_baby>]"
+          - "which (side|breast) did <who> feed (on|from) last"
+          - "what was the last side [<of_baby>]"
+  BabyCalendarHowLongAgo:
+    data:
+      - sentences:
+          - "how long ago did <who> {ago_verb:tracker}"
+          - "how long [has it been ]since <who> {ago_past:tracker}"
+      - sentences:
+          - "how long ago was the last diaper [change] [<of_baby>]"
+        slots:
+          tracker: diaper
+  BabyCalendarRunningFor:
+    data:
+      - sentences:
+          - "how long has <who> been {running_verb:tracker}"
+  BabyCalendarToday:
+    data:
+      - sentences:
+          - "how many {count_noun:tracker} [<of_baby>] today"
+          - "how many {count_noun:tracker} (has|did) <who> (had|have) today"
+        slots:
+          measure: count
+      - sentences:
+          - "how much [milk] did <who> drink today"
+        slots:
+          tracker: bottle
+          measure: ml
+      - sentences:
+          - "how (long|much) did <who> sleep today"
+        slots:
+          tracker: sleep
+          measure: time
+      - sentences:
+          - "how long did <who> (breastfeed|feed|nurse) today"
+        slots:
+          tracker: breastfeeding
+          measure: time
+      - sentences:
+          - "how much (milk did I pump|did I pump) today"
+        slots:
+          tracker: pumping
+          measure: ml
+  BabyCalendarMeasurement:
+    data:
+      - sentences:
+          - "how much does <who> weigh"
+          - "what (is|was) the [last ]weight [<of_baby>]"
+        slots:
+          tracker: weight
+      - sentences:
+          - "how (long|tall) is <who>"
+          - "what (is|was) the [last ]length [<of_baby>]"
+        slots:
+          tracker: length
+      - sentences:
+          - "what was the last temperature [<of_baby>]"
+        slots:
+          tracker: temperature
+  BabyCalendarMedicationStatus:
+    data:
+      - sentences:
+          - "did (I|we|you|she|he) give [the ]{medication} [<to_baby>] [today]"
+          - "has [the ]{medication} been given [today]"
+          - "when is the next [dose of ][the ]{medication}"
 lists:
   diaper_content:
     values:
@@ -124,6 +196,60 @@ lists:
       to: 600
   value:
     wildcard: true
+  last_noun:
+    values:
+      - in: "(diaper|diaper change)"
+        out: diaper
+      - in: "bottle"
+        out: bottle
+      - in: "(feed|breastfeed|breastfeeding)"
+        out: breastfeeding
+      - in: "(sleep|nap)"
+        out: sleep
+      - in: "meal"
+        out: solids
+      - in: "pumping"
+        out: pumping
+  ago_verb:
+    values:
+      - in: "(breastfeed|feed|nurse)"
+        out: breastfeeding
+      - in: "(drink|have a bottle)"
+        out: bottle
+      - in: "eat"
+        out: solids
+      - in: "wake up"
+        out: sleep
+  ago_past:
+    values:
+      - in: "(breastfed|fed|nursed)"
+        out: breastfeeding
+      - in: "(drank|had a bottle)"
+        out: bottle
+      - in: "ate"
+        out: solids
+      - in: "woke up"
+        out: sleep
+  running_verb:
+    values:
+      - in: "(feeding|breastfeeding|nursing)"
+        out: breastfeeding
+      - in: "sleeping"
+        out: sleep
+  count_noun:
+    values:
+      - in: "(diapers|diaper changes)"
+        out: diaper
+      - in: "bottles"
+        out: bottle
+      - in: "(feeds|breastfeeds)"
+        out: breastfeeding
+      - in: "(sleeps|naps)"
+        out: sleep
+      - in: "meals"
+        out: solids
+      - in: "pumpings"
+        out: pumping
 expansion_rules:
   verb_diaper: "(changed|change|log|record)"
   who: "[the ][baby|{baby}|she|he]"

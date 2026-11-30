@@ -70,6 +70,81 @@ intents:
     data:
       - sentences:
           - "(desfaz|desfazer|apaga|apagar|anula|anular) [o ]último registo [<of_baby>]"
+  BabyCalendarLast:
+    data:
+      - sentences:
+          - "(quando|a que horas) foi [a |o ](última|último) {last_noun:tracker} [<of_baby>]"
+  BabyCalendarLastSide:
+    data:
+      - sentences:
+          - "qual foi o último lado [<of_baby>]"
+          - "(qual|que) (mama|lado) foi [a |o ](última|último) [<of_baby>]"
+          - "de que lado (mamou|foi a última mamada) [<who>]"
+          - "qual foi a última mama [<of_baby>]"
+  BabyCalendarHowLongAgo:
+    data:
+      - sentences:
+          - "há quanto tempo [é que ]<who> {ago_verb:tracker}"
+      - sentences:
+          - "há quanto tempo [é que ](mudei|mudámos|mudaram|mudou|troquei|trocámos|trocaram|trocou) a fralda [<of_baby>]"
+        slots:
+          tracker: diaper
+  BabyCalendarRunningFor:
+    data:
+      - sentences:
+          - "há quanto tempo [é que ]<who> está a {running_verb:tracker}"
+          - "há quanto tempo dura [a |o ]{running_noun:tracker} [<of_baby>]"
+  BabyCalendarToday:
+    data:
+      - sentences:
+          - "quant(as|os) {count_noun:tracker} [<of_baby>] hoje"
+          - "quant(as|os) {count_noun:tracker} (fez|teve|houve|já fez|já teve) [<who>] hoje"
+        slots:
+          measure: count
+      - sentences:
+          - "quanto [leite] <who> bebeu hoje"
+          - "quantos (ml|mililitros) <who> bebeu hoje"
+        slots:
+          tracker: bottle
+          measure: ml
+      - sentences:
+          - "quanto [tempo] <who> dormiu hoje"
+        slots:
+          tracker: sleep
+          measure: time
+      - sentences:
+          - "quanto tempo <who> mamou hoje"
+        slots:
+          tracker: breastfeeding
+          measure: time
+      - sentences:
+          - "quanto leite (tirei|extraí|tiramos|tirámos) hoje"
+        slots:
+          tracker: pumping
+          measure: ml
+  BabyCalendarMeasurement:
+    data:
+      - sentences:
+          - "quanto pesa <who>"
+          - "qual [é|foi] o [último ]peso [<of_baby>]"
+        slots:
+          tracker: weight
+      - sentences:
+          - "quanto mede <who>"
+          - "qual [é|foi] o [último ]comprimento [<of_baby>]"
+        slots:
+          tracker: length
+      - sentences:
+          - "qual foi a última temperatura [<of_baby>]"
+          - "que temperatura (tinha|teve) <who> [da última vez]"
+        slots:
+          tracker: temperature
+  BabyCalendarMedicationStatus:
+    data:
+      - sentences:
+          - "já (dei|deu|demos|deram|tomou) [a |o ]{medication} [<to_baby>] [hoje]"
+          - "quando é [a ]próxima [dose de |dose da |dose do ][a |o ]{medication}"
+          - "(a que horas|quando) [é que ](dou|damos|toma) [a |o ]{medication}"
 lists:
   diaper_content:
     values:
@@ -125,6 +200,56 @@ lists:
       to: 600
   value:
     wildcard: true
+  last_noun:
+    values:
+      - in: "fralda"
+        out: diaper
+      - in: "biberão"
+        out: bottle
+      - in: "(mamada|mama)"
+        out: breastfeeding
+      - in: "(sono|sesta)"
+        out: sleep
+      - in: "(refeição|papa|sopa)"
+        out: solids
+      - in: "extração"
+        out: pumping
+  ago_verb:
+    values:
+      - in: "mamou"
+        out: breastfeeding
+      - in: "(bebeu|bebeu o biberão)"
+        out: bottle
+      - in: "comeu"
+        out: solids
+      - in: "acordou"
+        out: sleep
+  running_verb:
+    values:
+      - in: "mamar"
+        out: breastfeeding
+      - in: "dormir"
+        out: sleep
+  running_noun:
+    values:
+      - in: "(mamada|mama)"
+        out: breastfeeding
+      - in: "(sono|sesta)"
+        out: sleep
+  count_noun:
+    values:
+      - in: "fraldas"
+        out: diaper
+      - in: "biberões"
+        out: bottle
+      - in: "mamadas"
+        out: breastfeeding
+      - in: "(sonos|sestas)"
+        out: sleep
+      - in: "refeições"
+        out: solids
+      - in: "extrações"
+        out: pumping
 expansion_rules:
   verb_diaper: "(mudei|troquei|muda|troca|mudar|trocar|regista|registar)"
   who: "[o |a ][bebé|{baby}|ele|ela]"

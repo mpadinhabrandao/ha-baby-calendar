@@ -31,6 +31,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "deleted": "Deleted {what} for {baby}.",
         "nothing_to_undo": "There is nothing recent to undo.",
         "bad_number": "I could not understand the number {text}.",
+        "tracker_off": "{name} is not enabled for {baby}.",
     },
     "pt": {
         "unknown_baby": "Não há nenhum bebé chamado {name}. Os bebés são: {names}.",
@@ -43,6 +44,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "deleted": "Apaguei {what} de {baby}.",
         "nothing_to_undo": "Não há nenhum registo recente para desfazer.",
         "bad_number": "Não percebi o número {text}.",
+        "tracker_off": "O registo de {name} não está ativo para {baby}.",
     },
 }
 

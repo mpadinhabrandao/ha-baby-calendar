@@ -18,8 +18,10 @@ from homeassistant.helpers import intent
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
-from .const import DOMAIN
+from . import queries
+from .const import DOMAIN, MED_ID, MED_NAME
 from .models import BabyConfigEntry
+from .queries import base
 from .services import (
     async_delete,
     async_log,
@@ -34,6 +36,7 @@ from .store import Event
 from .trackers import TRACKERS
 from .trackers.timed import TimedTracker
 from .voice import (
+    TRACKER_NAMES,
     VoiceError,
     async_error_message,
     describe,
@@ -258,6 +261,74 @@ class UndoIntentHandler(intent.IntentHandler):
         return response
 
 
+Answer = Callable[[HomeAssistant, BabyConfigEntry, intent.Intent, str], str]
+
+
+class QuestionIntentHandler(intent.IntentHandler):
+    """Answer a question about the named or only baby."""
+
+    def __init__(self, name: str, answer: Answer) -> None:
+        """Create the handler of one question."""
+        self.intent_type = intent_type(name)
+        self._answer = answer
+
+    @override
+    async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
+        """Set the spoken answer."""
+        hass, language = intent_obj.hass, intent_obj.language
+        response = intent_obj.create_response()
+        try:
+            entry = _baby(hass, intent_obj)
+            tracker = _slot(intent_obj, "tracker")
+            if tracker and tracker not in entry.runtime_data.trackers:
+                raise VoiceError(
+                    text(
+                        language,
+                        "tracker_off",
+                        name=TRACKER_NAMES[base(language)][tracker],
+                        baby=entry.runtime_data.name,
+                    )
+                )
+            response.async_set_speech(self._answer(hass, entry, intent_obj, language))
+        except VoiceError as err:
+            response.async_set_speech(str(err))
+        except HomeAssistantError as err:
+            response.async_set_speech(await async_error_message(hass, err, language))
+        return response
+
+
+def _ask_medication(
+    hass: HomeAssistant,
+    entry: BabyConfigEntry,
+    intent_obj: intent.Intent,
+    language: str,
+) -> str:
+    name = str(_slot(intent_obj, "medication") or "").partition(":")[2]
+    med = find_medication(entry, name)
+    return queries.answer_medication(entry, med[MED_ID], med[MED_NAME], language)
+
+
+QUESTIONS: Final[dict[str, Answer]] = {
+    "Last": lambda hass, entry, i, lang: queries.answer_last(
+        hass, entry, _slot(i, "tracker"), lang
+    ),
+    "LastSide": lambda hass, entry, i, lang: queries.answer_last_side(entry, lang),
+    "HowLongAgo": lambda hass, entry, i, lang: queries.answer_how_long_ago(
+        entry, _slot(i, "tracker"), lang
+    ),
+    "RunningFor": lambda hass, entry, i, lang: queries.answer_running(
+        entry, _slot(i, "tracker"), lang
+    ),
+    "Today": lambda hass, entry, i, lang: queries.answer_today(
+        entry, _slot(i, "tracker"), _slot(i, "measure") or "count", lang
+    ),
+    "Measurement": lambda hass, entry, i, lang: queries.answer_measurement(
+        hass, entry, _slot(i, "tracker"), lang
+    ),
+    "MedicationStatus": _ask_medication,
+}
+
+
 def handlers() -> list[intent.IntentHandler]:
     """Return every intent handler of the integration."""
     result: list[intent.IntentHandler] = []
@@ -272,6 +343,9 @@ def handlers() -> list[intent.IntentHandler]:
             result.append(BabyIntentHandler(f"Log{name}", _log(key)))
     result.append(BabyIntentHandler("LogMedication", _dose))
     result.append(UndoIntentHandler())
+    result += [
+        QuestionIntentHandler(name, answer) for name, answer in QUESTIONS.items()
+    ]
     return result
 
 

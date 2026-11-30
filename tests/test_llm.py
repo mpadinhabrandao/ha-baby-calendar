@@ -205,7 +205,12 @@ async def test_unknown_baby(hass: HomeAssistant) -> None:
 async def test_diapers_only(hass: HomeAssistant) -> None:
     """Only the diaper tool and the undo tool for a diapers-only baby."""
     await add_baby(hass, trackers=["diaper"])
-    assert await tool_names(hass) == {"log_diaper", "delete_entry"}
+    assert await tool_names(hass) == {
+        "log_diaper",
+        "delete_entry",
+        "get_status",
+        "list_entries",
+    }
 
 
 async def test_every_tracker(hass: HomeAssistant) -> None:
@@ -228,6 +233,8 @@ async def test_every_tracker(hass: HomeAssistant) -> None:
         "log_temperature",
         "log_medication",
         "delete_entry",
+        "get_status",
+        "list_entries",
     }
 
 
@@ -331,3 +338,104 @@ async def test_stopped_timer_result(
     assert stopped.data["time"] == started.data["time"]
     assert stopped.data["duration_minutes"] == 30
     assert stopped.data["ended"] == dt_util.now().strftime("%H:%M")
+
+
+# --------------------------------------------------------------- queries
+
+
+async def test_status_last_side(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The status gives the last breastfeed with its side and time."""
+    await add_baby(hass)
+    started = await call(hass, "start_breastfeeding", side="right")
+    freezer.tick(timedelta(minutes=15))
+    await call(hass, "stop_breastfeeding")
+
+    result = await call(hass, "get_status")
+
+    last = result.data["trackers"]["breastfeeding"]["last"]
+    assert (last["kind"], last["time"]) == ("right", started.data["time"])
+    assert last["duration_minutes"] == 15
+
+
+async def test_status_today_diapers(hass: HomeAssistant) -> None:
+    """The status gives today's diaper count."""
+    await add_baby(hass)
+    for _ in range(5):
+        await call(hass, "log_diaper", content="wet")
+
+    result = await call(hass, "get_status")
+
+    assert result.data["trackers"]["diaper"]["today_count"] == 5
+
+
+async def test_status_medication(hass: HomeAssistant) -> None:
+    """The status gives each active medication's doses."""
+    entry = await add_baby(hass)
+    await add_medication(hass, entry, name="Vitamina D", dose="1 gota")
+    await call(hass, "log_medication", medication="Vitamina D")
+
+    [med] = (await call(hass, "get_status")).data["medications"]
+
+    assert (med["name"], med["dose"], med["doses_today"]) == ("Vitamina D", "1 gota", 1)
+    assert "last_dose" in med
+
+
+async def test_list_yesterday_bottles(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Yesterday's bottles only, oldest first, with their amounts."""
+    await add_baby(hass)
+    today = dt_util.now().replace(hour=12, minute=0, second=0, microsecond=0)
+    yesterday = today - timedelta(days=1)
+    fmt = "%Y-%m-%d %H:%M"
+    await call(
+        hass,
+        "log_bottle",
+        amount=60,
+        time=(yesterday - timedelta(hours=3)).strftime(fmt),
+    )
+    await call(hass, "log_bottle", amount=90, time=yesterday.strftime(fmt))
+    await call(hass, "log_diaper", content="wet", time=yesterday.strftime(fmt))
+    await call(hass, "log_bottle", amount=120, time=today.strftime(fmt))
+
+    result = await call(
+        hass,
+        "list_entries",
+        tracker="bottle",
+        start=yesterday.replace(hour=0).strftime(fmt),
+        end=today.replace(hour=0).strftime(fmt),
+    )
+
+    assert [e["amount"] for e in result.data["entries"]] == [60, 90]
+
+
+async def test_list_period_too_long(hass: HomeAssistant) -> None:
+    """A period over 31 days is refused."""
+    await add_baby(hass)
+    result = await call(
+        hass, "list_entries", start="2026-01-01 00:00", end="2026-02-10 00:00"
+    )
+    assert result.error
+    assert "31 days" in result.data["error"]
+
+
+async def test_prompt_query_hint(hass: HomeAssistant) -> None:
+    """The prompt points questions to the status and entries tools."""
+    await add_baby(hass)
+    assert "baby_calendar__get_status" in (await api(hass)).api_prompt
+
+
+async def test_status_measurement_and_running(hass: HomeAssistant) -> None:
+    """The status gives measurements and running timers."""
+    await add_baby(hass)
+    await call(hass, "log_weight", value=4200)
+    await call(hass, "start_sleep", minutes_ago=20)
+    await call(hass, "log_bottle", amount=90)
+
+    trackers = (await call(hass, "get_status")).data["trackers"]
+
+    assert trackers["weight"]["value"] == 4200
+    assert trackers["sleep"]["running_minutes"] == 20
+    assert trackers["bottle"]["today_ml"] == 90
