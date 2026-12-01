@@ -695,3 +695,41 @@ async def test_old_name_of_a_renamed_colour(hass: HomeAssistant) -> None:
     await say(hass, "Duarte pooped yellow", language="en")
 
     assert [event.data for event in await events(hass, entry)] == [{"color": "yellow"}]
+
+
+@pytest.mark.usefixtures("agent")
+async def test_baby_took_the_medication(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """O Duarte tomou o fenobarbital logs a dose; já tomou asks about it."""
+    freezer.move_to(at(18, 2))
+    entry = await baby(hass, "Duarte")
+    await add_medication(
+        hass, entry, name="Fenobarbital", schedule_type="times", times="18:00"
+    )
+    await sentences_ready(hass)
+
+    await say(hass, "o Duarte tomou o fenobarbital")
+    reply = await say(hass, "o Duarte já tomou o fenobarbital?")
+
+    assert [event.tracker for event in await events(hass, entry)] == ["medication"]
+    assert reply.startswith("Sim, Fenobarbital foi dado às 18:02.")
+
+
+@pytest.mark.usefixtures("agent")
+async def test_baby_took_the_medication_in_english(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Duarte took the vitamin D logs a dose; has he had it asks."""
+    freezer.move_to(at(9, 35))
+    entry = await baby(hass, "Duarte")
+    await add_medication(
+        hass, entry, name="Vitamin D", schedule_type="times", times="09:30"
+    )
+    await sentences_ready(hass)
+
+    await say(hass, "Duarte took the vitamin D", language="en")
+    reply = await say(hass, "has Duarte had the vitamin D today", language="en")
+
+    assert [event.tracker for event in await events(hass, entry)] == ["medication"]
+    assert reply.startswith("Yes"), reply
