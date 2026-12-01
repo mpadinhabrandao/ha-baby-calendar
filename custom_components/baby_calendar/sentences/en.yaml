@@ -79,6 +79,7 @@ intents:
     data:
       - sentences:
           - "(gave|give|log|record) [a ][dose of ][the ]{medication} [<to_baby>] [<ago>]"
+          - "<who> (took|had) [a ][dose of ][the ][her |his ]{medication} [<ago>]"
   BabyCalendarUndo:
     data:
       - sentences:
@@ -154,6 +155,7 @@ intents:
       - sentences:
           - "did (I|we|you|she|he) give [the ]{medication} [<to_baby>] [today]"
           - "has [the ]{medication} been given [today]"
+          - "(has|did) <who> (had|taken|take|have) [the ][her |his ]{medication} [today]"
           - "when is the next [dose of ][the ]{medication}"
 lists:
   diaper_content:

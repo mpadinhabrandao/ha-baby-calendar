@@ -73,6 +73,7 @@ intents:
     data:
       - sentences:
           - "(dei|demos|tomou|registar|regista) [a |o ][dose de |dose do |dose da ]{medication} [<to_baby>] [<ago>]"
+          - "<who> (tomou|bebeu) [a |o ][dose de |dose do |dose da ]{medication} [<ago>]"
   BabyCalendarUndo:
     data:
       - sentences:
@@ -150,6 +151,7 @@ intents:
     data:
       - sentences:
           - "já (dei|deu|demos|deram|tomou) [a |o ]{medication} [<to_baby>] [hoje]"
+          - "<who> já tomou [a |o ]{medication} [hoje]"
           - "quando é [a ]próxima [dose de |dose da |dose do ][a |o ]{medication}"
           - "(a que horas|quando) [é que ](dou|damos|toma) [a |o ]{medication}"
 lists:
